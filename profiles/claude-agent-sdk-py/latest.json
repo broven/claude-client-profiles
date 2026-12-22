@@ -1,0 +1,12 @@
+{
+  "schema_version": 1,
+  "client": "claude-agent-sdk-py",
+  "latest_version": "0.2.202",
+  "platforms": {
+    "win32-x64": "profiles/claude-agent-sdk-py/0.2.202/win32-x64.json"
+  },
+  "cross_platform_diff": "profiles/claude-agent-sdk-py/0.2.202/cross-platform-diff.md",
+  "archived_versions": [
+    "0.2.202"
+  ]
+}
