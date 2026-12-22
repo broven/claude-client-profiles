@@ -13,9 +13,6 @@ on:
         required: false
         default: false
         type: boolean
-  schedule:
-    # Daily lightweight check; skips matrix if latest version is already archived.
-    - cron: "17 3 * * *"
 
 permissions:
   contents: write
@@ -221,7 +218,7 @@ jobs:
           set -euo pipefail
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add "profiles/claude-code-cli/${TARGET_VERSION}" profiles/claude-code-cli/latest.json
+          git add "profiles/claude-code-cli/${TARGET_VERSION}" profiles/claude-code-cli/latest.json profiles/runtime-manifest.json
           if git diff --cached --quiet; then
             echo "No profile changes to commit for ${TARGET_VERSION}."
             exit 0

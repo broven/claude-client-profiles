@@ -43,6 +43,7 @@ All scenarios use synthetic placeholder credentials (`sk-ant-oat01-...` / `sk-an
 
 ```text
 profiles/
+  runtime-manifest.json
   claude-code-cli/
     latest.json
     <version>/
@@ -79,7 +80,7 @@ profiles/
 
 ## Triggering captures
 
-All three workflows run on a daily schedule (skipping platforms already archived) and can be triggered manually via `workflow_dispatch`:
+All three workflows are triggered on demand via `workflow_dispatch` (skipping platforms already archived unless `force=true`):
 
 ```bash
 gh workflow run capture-claude-code.yml -f version=latest

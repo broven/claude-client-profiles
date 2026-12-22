@@ -18,8 +18,6 @@ on:
         required: false
         default: false
         type: boolean
-  schedule:
-    - cron: "27 3 * * *"
 
 permissions:
   contents: write
@@ -364,7 +362,7 @@ jobs:
           set -euo pipefail
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add profiles/claude-agent-sdk-ts profiles/claude-agent-sdk-py 2>/dev/null || true
+          git add profiles/claude-agent-sdk-ts profiles/claude-agent-sdk-py profiles/runtime-manifest.json 2>/dev/null || true
           if git diff --cached --quiet; then
             echo "No Agent SDK profile changes to commit."
             exit 0

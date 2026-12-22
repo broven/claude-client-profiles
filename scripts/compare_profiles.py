@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Compare captured platform profiles for a release version, emit
 cross-platform-diff.md (and version-diff.md vs previous archived version),
-and update profiles/<client>/latest.json.
+update profiles/<client>/latest.json, and regenerate profiles/runtime-manifest.json.
 """
 
 import argparse
@@ -48,6 +48,62 @@ TLS_COMPARE_FIELDS = [
     "padding_len",
 ]
 
+# Known static/transport/telemetry headers that do not indicate a structural
+# breaking change when introduced or reordered across adjacent patch releases.
+KNOWN_SAFE_HEADERS = {
+    "accept",
+    "accept-encoding",
+    "anthropic-beta",
+    "anthropic-client-platform",
+    "anthropic-client-version",
+    "anthropic-dangerous-direct-browser-access",
+    "anthropic-version",
+    "authorization",
+    "connection",
+    "content-length",
+    "content-type",
+    "host",
+    "user-agent",
+    "x-api-key",
+    "x-app",
+    "x-claude-code-agent-id",
+    "x-claude-code-agent-type",
+    "x-claude-code-prev-tool-durations",
+    "x-claude-code-prompt-id",
+    "x-claude-code-request-class",
+    "x-claude-code-sandy-plover",
+    "x-claude-code-session-id",
+    "x-client-request-id",
+    "x-claude-1p-request-class",
+    "x-stainless-arch",
+    "x-stainless-lang",
+    "x-stainless-os",
+    "x-stainless-package-version",
+    "x-stainless-retry-count",
+    "x-stainless-runtime",
+    "x-stainless-runtime-version",
+    "x-stainless-timeout",
+}
+
+KNOWN_OPTIONAL_BODY_KEYS = {
+    "context_management",
+    "diagnostics",
+    "max_tokens",
+    "messages",
+    "metadata",
+    "model",
+    "output_config",
+    "stream",
+    "system",
+    "thinking",
+    "tool_choice",
+    "tools",
+}
+
+SAFE_SUPPLEMENT_HEADER_KEYS = (
+    "x-claude-code-request-class",
+)
+
 
 def _semver_key(v: str) -> tuple:
     parts = re.findall(r"\d+", v)
@@ -68,6 +124,28 @@ def _headers_map(msg: dict | None) -> dict[str, str]:
     return {k: v for k, v in msg.get("http", {}).get("request_headers", [])}
 
 
+def _headers_map_lower(msg: dict | None) -> dict[str, str]:
+    if not msg:
+        return {}
+    return {k.lower(): v for k, v in msg.get("http", {}).get("request_headers", [])}
+
+
+def _extract_billing_header(body_shape: dict) -> dict | None:
+    if not body_shape:
+        return None
+    direct = body_shape.get("billing_header")
+    if isinstance(direct, dict):
+        return direct
+    sys_info = body_shape.get("system")
+    if isinstance(sys_info, dict):
+        if isinstance(sys_info.get("billing_header"), dict):
+            return sys_info["billing_header"]
+        for blk in sys_info.get("blocks") or []:
+            if isinstance(blk, dict) and blk.get("is_billing_header") and isinstance(blk.get("billing_header"), dict):
+                return blk["billing_header"]
+    return None
+
+
 def _pick_primary_scenario(profiles: dict[str, dict], preferred: str | None) -> str:
     if preferred:
         for pr in profiles.values():
@@ -78,6 +156,10 @@ def _pick_primary_scenario(profiles: dict[str, dict], preferred: str | None) -> 
         if keys:
             return keys[0]
     return preferred or "cli_oauth_sonnet_stream"
+
+
+def _is_platform_json(filename: str) -> bool:
+    return filename.endswith(".json") and filename != "inventory.json"
 
 
 def build_cross_platform_markdown(
@@ -303,102 +385,379 @@ def build_version_diff_markdown(
     return "\n".join(lines)
 
 
-def _is_platform_json(filename: str) -> bool:
-    return filename.endswith(".json") and filename != "inventory.json"
+def _extract_ua_version(ua: str | None) -> str | None:
+    if not ua:
+        return None
+    m = re.match(r"^claude-cli/(\d+\.\d+\.\d+)", ua.strip())
+    return m.group(1) if m else None
+
+
+def extract_version_manifest_entry(
+    client: str,
+    version: str,
+    profiles: dict[str, dict],
+    inventory: dict | None = None,
+) -> dict:
+    """Build compact runtime-manifest entry for a single archived client version."""
+    meta = CLIENT_DEFAULTS.get(client, {"title": client, "primary_scenario": None})
+    primary = _pick_primary_scenario(profiles, meta["primary_scenario"])
+    plats = sorted(profiles.keys())
+    ref_plat = "darwin-arm64" if "darwin-arm64" in profiles else plats[0]
+    ref_prof = profiles[ref_plat]
+    ref_msg = _first_message(ref_prof, primary) or {}
+    ref_hdrs_l = _headers_map_lower(ref_msg)
+    ref_order = ref_msg.get("http", {}).get("header_order", [])
+    ref_body = ref_msg.get("body_shape", {})
+    ref_betas = ref_body.get("anthropic_beta_ordered", [])
+    ref_tls = ref_prof.get("canonical_tls") or {}
+
+    # Check cross-platform TLS identity
+    ja4_set = {(profiles[p].get("canonical_tls") or {}).get("ja4") for p in plats}
+    ja3_set = {(profiles[p].get("canonical_tls") or {}).get("ja3_hash") for p in plats}
+    tls_all_identical = (len(ja4_set) == 1 and len(ja3_set) == 1)
+
+    safe_supp = {}
+    for hk in SAFE_SUPPLEMENT_HEADER_KEYS:
+        if hk in ref_hdrs_l and ref_hdrs_l[hk]:
+            safe_supp[hk] = ref_hdrs_l[hk]
+
+    safe_cond_betas = []
+    for b in ref_betas:
+        if b.startswith("thinking-binding-controls-"):
+            safe_cond_betas.append({"beta": b, "when": "thinking_enabled"})
+
+    md = ref_body.get("metadata") or {}
+    billing = _extract_billing_header(ref_body)
+
+    plat_entries = {}
+    for p in plats:
+        pr = profiles[p]
+        pm = _first_message(pr, primary) or {}
+        ph_l = _headers_map_lower(pm)
+        ptls = pr.get("canonical_tls") or {}
+        p_order = pm.get("http", {}).get("header_order", [])
+        plat_entry = {
+            "ja4": ptls.get("ja4"),
+            "ja3_hash": ptls.get("ja3_hash"),
+            "bun_version": (pr.get("binary") or {}).get("bun_version"),
+            "stainless_os": ph_l.get("x-stainless-os"),
+            "stainless_arch": ph_l.get("x-stainless-arch"),
+            "header_order_matches_canonical": (p_order == ref_order),
+        }
+        if p_order != ref_order:
+            plat_entry["header_order"] = p_order
+        plat_entries[p] = plat_entry
+
+    entry = {
+        "build_date": ref_prof.get("build_date"),
+        "bun_version": (ref_prof.get("binary") or {}).get("bun_version"),
+        "primary_scenario": primary,
+        "software_triple": {
+            "user_agent_version": _extract_ua_version(ref_hdrs_l.get("user-agent")) or version,
+            "user_agent_sample": ref_hdrs_l.get("user-agent"),
+            "stainless_package_version": ref_hdrs_l.get("x-stainless-package-version"),
+            "stainless_runtime_version": ref_hdrs_l.get("x-stainless-runtime-version"),
+            "stainless_runtime": ref_hdrs_l.get("x-stainless-runtime"),
+            "stainless_lang": ref_hdrs_l.get("x-stainless-lang"),
+            "stainless_timeout": ref_hdrs_l.get("x-stainless-timeout"),
+        },
+        "tls": {
+            "all_platforms_identical": tls_all_identical,
+            "canonical_ja4": ref_tls.get("ja4"),
+            "canonical_ja3_hash": ref_tls.get("ja3_hash"),
+            "alpn_offered": ref_tls.get("alpn_offered") or [],
+        },
+        "header_order": ref_order,
+        "anthropic_beta_ordered": ref_betas,
+        "safe_supplement_headers": safe_supp,
+        "safe_conditional_betas": safe_cond_betas,
+        "billing_header": billing,
+        "metadata_user_id_format": md.get("user_id_format"),
+        "metadata_user_id_keys": md.get("user_id_key_order") or [],
+        "top_level_key_order": ref_body.get("top_level_key_order") or [],
+        "platforms": plat_entries,
+    }
+    if inventory:
+        entry["desktop_ccd_version"] = ref_prof.get("ccd_version") or inventory.get("primary_ccd_version")
+        entry["desktop_runtime"] = inventory.get("runtime")
+    return entry
+
+
+def detect_version_boundaries(versions_map: dict[str, dict]) -> dict:
+    """Two-tier breaking-boundary detector across adjacent archived versions.
+
+    Tier 1 (`auto_breaking`): deterministic structural breaks that raise
+      `derived_min_compatible_version`:
+      - `metadata.user_id` format enum change (e.g. legacy -> json_string) or
+        new required key added to `metadata_user_id_keys` (excluding `cc_entrypoint`).
+      - `x-anthropic-billing-header` structure change: `has_cch` flip, `cch_len`
+        change, or newly introduced billing parameter key.
+    Tier 2 (`needs_review`): appended to `breaking_candidates` without raising
+      `derived_min_compatible_version` so operators/bots can either allowlist or
+      explicitly mark as breaking:
+      - Unregistered new HTTP header not in `KNOWN_SAFE_HEADERS`.
+      - Unregistered new top-level JSON body key not in `KNOWN_OPTIONAL_BODY_KEYS`.
+    """
+    ordered = sorted(versions_map.keys(), key=_semver_key)
+    auto_breaking: list[dict] = []
+    candidates: list[dict] = []
+    derived_min: str | None = None
+
+    for prev_v, cur_v in zip(ordered, ordered[1:]):
+        prev = versions_map[prev_v]
+        cur = versions_map[cur_v]
+
+        # Tier 1a: metadata.user_id format / required keys
+        p_fmt = prev.get("metadata_user_id_format")
+        c_fmt = cur.get("metadata_user_id_format")
+        if p_fmt and c_fmt and p_fmt != c_fmt:
+            auto_breaking.append({
+                "from_version": prev_v,
+                "to_version": cur_v,
+                "tier": "auto_breaking",
+                "kind": "metadata_user_id_format_changed",
+                "detail": f"{p_fmt} -> {c_fmt}",
+            })
+            derived_min = cur_v
+
+        p_u_keys = {k for k in (prev.get("metadata_user_id_keys") or []) if k != "cc_entrypoint"}
+        c_u_keys = {k for k in (cur.get("metadata_user_id_keys") or []) if k != "cc_entrypoint"}
+        added_u_keys = sorted(c_u_keys - p_u_keys)
+        if p_u_keys and added_u_keys:
+            auto_breaking.append({
+                "from_version": prev_v,
+                "to_version": cur_v,
+                "tier": "auto_breaking",
+                "kind": "metadata_user_id_keys_added",
+                "detail": f"added keys: {added_u_keys}",
+            })
+            derived_min = cur_v
+
+        # Tier 1b: billing header / cch structure
+        p_bh = prev.get("billing_header")
+        c_bh = cur.get("billing_header")
+        if isinstance(p_bh, dict) and isinstance(c_bh, dict):
+            if p_bh.get("has_cch") != c_bh.get("has_cch") or p_bh.get("cch_len") != c_bh.get("cch_len"):
+                auto_breaking.append({
+                    "from_version": prev_v,
+                    "to_version": cur_v,
+                    "tier": "auto_breaking",
+                    "kind": "billing_cch_format_changed",
+                    "detail": (
+                        f"has_cch {p_bh.get('has_cch')}->{c_bh.get('has_cch')}, "
+                        f"cch_len {p_bh.get('cch_len')}->{c_bh.get('cch_len')}"
+                    ),
+                })
+                derived_min = cur_v
+            p_params = set(p_bh.get("param_order") or [])
+            c_params = set(c_bh.get("param_order") or [])
+            added_params = sorted(c_params - p_params)
+            if added_params:
+                auto_breaking.append({
+                    "from_version": prev_v,
+                    "to_version": cur_v,
+                    "tier": "auto_breaking",
+                    "kind": "billing_header_params_added",
+                    "detail": f"added params: {added_params}",
+                })
+                derived_min = cur_v
+
+        # Tier 2a: unregistered new HTTP header
+        p_hdrs = {h.lower() for h in (prev.get("header_order") or [])}
+        c_hdrs = {h.lower() for h in (cur.get("header_order") or [])}
+        new_unknown_hdrs = sorted((c_hdrs - p_hdrs) - KNOWN_SAFE_HEADERS)
+        if new_unknown_hdrs:
+            candidates.append({
+                "from_version": prev_v,
+                "to_version": cur_v,
+                "tier": "needs_review",
+                "kind": "unknown_headers_added",
+                "items": new_unknown_hdrs,
+            })
+
+        # Tier 2b: unregistered new top-level JSON key
+        p_keys = set(prev.get("top_level_key_order") or [])
+        c_keys = set(cur.get("top_level_key_order") or [])
+        new_unknown_keys = sorted((c_keys - p_keys) - KNOWN_OPTIONAL_BODY_KEYS)
+        if new_unknown_keys:
+            candidates.append({
+                "from_version": prev_v,
+                "to_version": cur_v,
+                "tier": "needs_review",
+                "kind": "unknown_body_keys_added",
+                "items": new_unknown_keys,
+            })
+
+    return {
+        "derived_min_compatible_version": derived_min,
+        "observed_oldest_compatible_version": derived_min or (ordered[0] if ordered else None),
+        "breaking_boundaries": auto_breaking,
+        "breaking_candidates": candidates,
+    }
+
+
+def build_runtime_manifest(profiles_base_dir: str = "profiles") -> dict:
+    """Scan all archived clients under profiles/ and build runtime-manifest.json."""
+    clients_out: dict[str, dict] = {}
+    if os.path.isdir(profiles_base_dir):
+        client_dirs = sorted(
+            d for d in os.listdir(profiles_base_dir)
+            if os.path.isdir(os.path.join(profiles_base_dir, d))
+        )
+    else:
+        client_dirs = []
+
+    for client in client_dirs:
+        cdir = os.path.join(profiles_base_dir, client)
+        ver_names = sorted(
+            [
+                d for d in os.listdir(cdir)
+                if os.path.isdir(os.path.join(cdir, d)) and re.match(r"^\d+\.\d+\.\d+", d)
+            ],
+            key=_semver_key,
+        )
+        versions_map: dict[str, dict] = {}
+        for ver in ver_names:
+            vdir = os.path.join(cdir, ver)
+            profs: dict[str, dict] = {}
+            for fn in sorted(os.listdir(vdir)):
+                if not _is_platform_json(fn):
+                    continue
+                with open(os.path.join(vdir, fn), "r", encoding="utf-8") as f:
+                    profs[fn[:-5]] = json.load(f)
+            if not profs:
+                continue
+            inv = None
+            inv_path = os.path.join(vdir, "inventory.json")
+            if os.path.exists(inv_path):
+                with open(inv_path, "r", encoding="utf-8") as f:
+                    inv = json.load(f)
+            versions_map[ver] = extract_version_manifest_entry(client, ver, profs, inventory=inv)
+
+        if not versions_map:
+            continue
+
+        boundary = detect_version_boundaries(versions_map)
+        clients_out[client] = {
+            "latest_version": ver_names[-1],
+            "derived_min_compatible_version": boundary["derived_min_compatible_version"],
+            "observed_oldest_compatible_version": boundary["observed_oldest_compatible_version"],
+            "breaking_boundaries": boundary["breaking_boundaries"],
+            "breaking_candidates": boundary["breaking_candidates"],
+            "versions": versions_map,
+        }
+
+    return {
+        "schema_version": 1,
+        "clients": clients_out,
+    }
 
 
 def main() -> None:
-    parser = argparse.ArgumentParser(description="Compare platform profiles and update latest.json")
+    parser = argparse.ArgumentParser(description="Compare platform profiles, update latest.json and runtime-manifest.json")
     parser.add_argument("--client", default="claude-code-cli", help="Client slug (default: claude-code-cli)")
     parser.add_argument("--profiles-root", default="", help="Root dir of client profiles (default: profiles/<client>)")
+    parser.add_argument("--profiles-base", default="profiles", help="Base profiles directory for runtime-manifest.json")
     parser.add_argument("--primary-scenario", default="", help="Override primary scenario ID for header/body diff")
-    parser.add_argument("--version", required=True, help="Release version directory to process")
+    parser.add_argument("--version", default="", help="Release version directory to process")
+    parser.add_argument("--manifest-only", action="store_true", help="Only regenerate profiles/runtime-manifest.json")
     args = parser.parse_args()
 
-    profiles_root = args.profiles_root or os.path.join("profiles", args.client)
-    ver_dir = os.path.join(profiles_root, args.version)
-    if not os.path.isdir(ver_dir):
-        raise SystemExit(f"version directory not found: {ver_dir}")
+    if not args.manifest_only:
+        if not args.version:
+            raise SystemExit("--version is required unless --manifest-only is set")
+        profiles_root = args.profiles_root or os.path.join(args.profiles_base, args.client)
+        ver_dir = os.path.join(profiles_root, args.version)
+        if not os.path.isdir(ver_dir):
+            raise SystemExit(f"version directory not found: {ver_dir}")
 
-    inventory = None
-    inv_path = os.path.join(ver_dir, "inventory.json")
-    if os.path.exists(inv_path):
-        with open(inv_path, "r", encoding="utf-8") as f:
-            inventory = json.load(f)
+        inventory = None
+        inv_path = os.path.join(ver_dir, "inventory.json")
+        if os.path.exists(inv_path):
+            with open(inv_path, "r", encoding="utf-8") as f:
+                inventory = json.load(f)
 
-    profiles: dict[str, dict] = {}
-    for name in sorted(os.listdir(ver_dir)):
-        if not _is_platform_json(name):
-            continue
-        plat = name[:-5]
-        with open(os.path.join(ver_dir, name), "r", encoding="utf-8") as f:
-            profiles[plat] = json.load(f)
+        profiles: dict[str, dict] = {}
+        for name in sorted(os.listdir(ver_dir)):
+            if not _is_platform_json(name):
+                continue
+            plat = name[:-5]
+            with open(os.path.join(ver_dir, name), "r", encoding="utf-8") as f:
+                profiles[plat] = json.load(f)
 
-    if not profiles:
-        raise SystemExit(f"no platform JSON files found in {ver_dir}")
+        if not profiles:
+            raise SystemExit(f"no platform JSON files found in {ver_dir}")
 
-    primary_override = args.primary_scenario or None
-    md = build_cross_platform_markdown(
-        args.version,
-        profiles,
-        client=args.client,
-        primary_scenario=primary_override,
-        inventory=inventory,
-    )
-    diff_path = os.path.join(ver_dir, "cross-platform-diff.md")
-    with open(diff_path, "w", encoding="utf-8") as f:
-        f.write(md)
+        primary_override = args.primary_scenario or None
+        md = build_cross_platform_markdown(
+            args.version,
+            profiles,
+            client=args.client,
+            primary_scenario=primary_override,
+            inventory=inventory,
+        )
+        diff_path = os.path.join(ver_dir, "cross-platform-diff.md")
+        with open(diff_path, "w", encoding="utf-8") as f:
+            f.write(md)
 
-    all_versions = sorted(
-        [
-            d for d in os.listdir(profiles_root)
-            if os.path.isdir(os.path.join(profiles_root, d)) and re.match(r"^\d+\.\d+\.\d+", d)
-        ],
-        key=_semver_key,
-    )
-    prev_versions = [v for v in all_versions if _semver_key(v) < _semver_key(args.version)]
-    if prev_versions:
-        prev_ver = prev_versions[-1]
-        ref_plat = "darwin-arm64" if "darwin-arm64" in profiles else sorted(profiles.keys())[0]
-        prev_file = os.path.join(profiles_root, prev_ver, f"{ref_plat}.json")
-        if os.path.exists(prev_file):
-            with open(prev_file, "r", encoding="utf-8") as f:
-                prev_profile = json.load(f)
-            vdiff = build_version_diff_markdown(
-                prev_ver,
-                args.version,
-                prev_profile,
-                profiles[ref_plat],
-                ref_plat,
-                client=args.client,
-                primary_scenario=primary_override,
-            )
-            with open(os.path.join(ver_dir, "version-diff.md"), "w", encoding="utf-8") as f:
-                f.write(vdiff)
+        all_versions = sorted(
+            [
+                d for d in os.listdir(profiles_root)
+                if os.path.isdir(os.path.join(profiles_root, d)) and re.match(r"^\d+\.\d+\.\d+", d)
+            ],
+            key=_semver_key,
+        )
+        prev_versions = [v for v in all_versions if _semver_key(v) < _semver_key(args.version)]
+        if prev_versions:
+            prev_ver = prev_versions[-1]
+            ref_plat = "darwin-arm64" if "darwin-arm64" in profiles else sorted(profiles.keys())[0]
+            prev_file = os.path.join(profiles_root, prev_ver, f"{ref_plat}.json")
+            if os.path.exists(prev_file):
+                with open(prev_file, "r", encoding="utf-8") as f:
+                    prev_profile = json.load(f)
+                vdiff = build_version_diff_markdown(
+                    prev_ver,
+                    args.version,
+                    prev_profile,
+                    profiles[ref_plat],
+                    ref_plat,
+                    client=args.client,
+                    primary_scenario=primary_override,
+                )
+                with open(os.path.join(ver_dir, "version-diff.md"), "w", encoding="utf-8") as f:
+                    f.write(vdiff)
 
-    latest_ver = all_versions[-1] if all_versions else args.version
-    latest_dir = os.path.join(profiles_root, latest_ver)
-    latest_plats = sorted(n[:-5] for n in os.listdir(latest_dir) if _is_platform_json(n))
-    rel_root = profiles_root.replace(os.sep, "/")
-    latest_index = {
-        "schema_version": 1,
-        "client": args.client,
-        "latest_version": latest_ver,
-        "platforms": {p: f"{rel_root}/{latest_ver}/{p}.json" for p in latest_plats},
-        "cross_platform_diff": f"{rel_root}/{latest_ver}/cross-platform-diff.md",
-        "archived_versions": all_versions,
-    }
-    if os.path.exists(os.path.join(latest_dir, "inventory.json")):
-        latest_index["inventory"] = f"{rel_root}/{latest_ver}/inventory.json"
+        latest_ver = all_versions[-1] if all_versions else args.version
+        latest_dir = os.path.join(profiles_root, latest_ver)
+        latest_plats = sorted(n[:-5] for n in os.listdir(latest_dir) if _is_platform_json(n))
+        rel_root = profiles_root.replace(os.sep, "/")
+        latest_index = {
+            "schema_version": 1,
+            "client": args.client,
+            "latest_version": latest_ver,
+            "platforms": {p: f"{rel_root}/{latest_ver}/{p}.json" for p in latest_plats},
+            "cross_platform_diff": f"{rel_root}/{latest_ver}/cross-platform-diff.md",
+            "archived_versions": all_versions,
+        }
+        if os.path.exists(os.path.join(latest_dir, "inventory.json")):
+            latest_index["inventory"] = f"{rel_root}/{latest_ver}/inventory.json"
 
-    with open(os.path.join(profiles_root, "latest.json"), "w", encoding="utf-8") as f:
-        json.dump(latest_index, f, indent=2)
+        with open(os.path.join(profiles_root, "latest.json"), "w", encoding="utf-8") as f:
+            json.dump(latest_index, f, indent=2)
+            f.write("\n")
+
+        print(
+            f"Wrote {diff_path} and updated {profiles_root}/latest.json "
+            f"(client={args.client}, latest={latest_ver}, platforms={latest_plats})"
+        )
+
+    manifest = build_runtime_manifest(args.profiles_base)
+    manifest_path = os.path.join(args.profiles_base, "runtime-manifest.json")
+    os.makedirs(args.profiles_base, exist_ok=True)
+    with open(manifest_path, "w", encoding="utf-8") as f:
+        json.dump(manifest, f, indent=2, ensure_ascii=False)
         f.write("\n")
-
-    print(
-        f"Wrote {diff_path} and updated {profiles_root}/latest.json "
-        f"(client={args.client}, latest={latest_ver}, platforms={latest_plats})"
-    )
+    print(f"Wrote {manifest_path} (clients={sorted(manifest['clients'].keys())})")
 
 
 if __name__ == "__main__":

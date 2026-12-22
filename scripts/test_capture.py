@@ -146,6 +146,59 @@ class OfflineCaptureTests(unittest.TestCase):
         self.assertIn("45.7.0", dmd)
         self.assertIn("2.1.354", dmd)
 
+    def test_two_tier_breaking_boundary_detection(self):
+        base = {
+            "metadata_user_id_format": "legacy_user_account_session",
+            "metadata_user_id_keys": [],
+            "billing_header": {"param_order": ["cc_version", "cc_entrypoint", "cch"], "has_cch": True, "cch_len": 5},
+            "header_order": ["Accept", "Authorization", "User-Agent", "X-Stainless-OS"],
+            "top_level_key_order": ["model", "messages", "system", "stream"],
+        }
+        v_break_uid = {
+            **base,
+            "metadata_user_id_format": "json_string",
+            "metadata_user_id_keys": ["device_id", "account_uuid", "session_id"],
+        }
+        v_safe_patch = {
+            **v_break_uid,
+            "header_order": ["Accept", "Authorization", "User-Agent", "X-Stainless-OS", "x-claude-code-request-class"],
+            "top_level_key_order": ["model", "messages", "system", "diagnostics", "stream"],
+        }
+        v_needs_review = {
+            **v_safe_patch,
+            "header_order": v_safe_patch["header_order"] + ["x-claude-code-foo"],
+            "top_level_key_order": v_safe_patch["top_level_key_order"] + ["experimental_envelope"],
+        }
+        v_break_billing = {
+            **v_needs_review,
+            "billing_header": {
+                "param_order": ["cc_version", "cc_entrypoint", "cch", "cc_sig_v2"],
+                "has_cch": True,
+                "cch_len": 8,
+            },
+        }
+
+        # 1) metadata.user_id format change raises derived_min_compatible_version
+        r1 = cp.detect_version_boundaries({"2.1.77": base, "2.1.78": v_break_uid, "2.1.79": v_safe_patch})
+        self.assertEqual(r1["derived_min_compatible_version"], "2.1.78")
+        self.assertEqual(len(r1["breaking_boundaries"]), 1)
+        self.assertEqual(r1["breaking_boundaries"][0]["kind"], "metadata_user_id_format_changed")
+        self.assertEqual(r1["breaking_candidates"], [])
+
+        # 2) unknown header & unknown body key go to needs_review without raising derived_min
+        r2 = cp.detect_version_boundaries({"2.1.78": v_break_uid, "2.1.79": v_safe_patch, "2.1.80": v_needs_review})
+        self.assertIsNone(r2["derived_min_compatible_version"])
+        self.assertEqual(r2["breaking_boundaries"], [])
+        self.assertEqual(len(r2["breaking_candidates"]), 2)
+        kinds = {c["kind"] for c in r2["breaking_candidates"]}
+        self.assertEqual(kinds, {"unknown_headers_added", "unknown_body_keys_added"})
+
+        # 3) billing header new param + cch_len change raises derived_min
+        r3 = cp.detect_version_boundaries({"2.1.80": v_needs_review, "2.1.81": v_break_billing})
+        self.assertEqual(r3["derived_min_compatible_version"], "2.1.81")
+        b_kinds = {b["kind"] for b in r3["breaking_boundaries"]}
+        self.assertEqual(b_kinds, {"billing_cch_format_changed", "billing_header_params_added"})
+
 
 if __name__ == "__main__":
     unittest.main()
