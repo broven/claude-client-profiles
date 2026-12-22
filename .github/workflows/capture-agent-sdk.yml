@@ -256,7 +256,7 @@ jobs:
         run: |
           set -euo pipefail
           PY_BIN="$(command -v python3)"
-          VENV_PY="$(readlink -f .work/py-venv/bin/python)"
+          VENV_PY="$PWD/.work/py-venv/bin/python"
           RUN_USER="$(id -un)"
           sudo unshare --net -- bash -euo pipefail -c '
             PY_BIN="$1"; VENV_PY="$2"; RUN_USER="$3"; PLAT="$4"; VER="$5"
