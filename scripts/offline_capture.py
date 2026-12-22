@@ -513,7 +513,7 @@ def normalize_header_value(name: str, value: str) -> str:
     if low == "host" and re.match(r"^127\.0\.0\.1:\d+$", value):
         return "127.0.0.1:<port>"
     if low == "x-claude-code-prev-tool-durations":
-        return re.sub(r"=\d+ms", "=<ms>", value)
+        return re.sub(r"=\d+(?:ms)?", "=<ms>", value)
     if UUID_RE.match(value):
         return "<uuid>"
     if low in ("x-claude-code-agent-id",) and re.match(r"^[0-9a-fA-F]{12,}$", value):

@@ -31,6 +31,7 @@ jobs:
     outputs:
       version: ${{ steps.resolve.outputs.version }}
       should_run: ${{ steps.resolve.outputs.should_run }}
+      matrix: ${{ steps.resolve.outputs.matrix }}
     steps:
       - uses: actions/checkout@v4
 
@@ -57,13 +58,24 @@ jobs:
           echo "version=$VER" >> "$GITHUB_OUTPUT"
 
           DIR="profiles/claude-code-cli/$VER"
-          if [ "$INPUT_FORCE" != "true" ] && \
-             [ -f "$DIR/darwin-arm64.json" ] && \
-             [ -f "$DIR/linux-x64.json" ] && \
-             [ -f "$DIR/win32-x64.json" ]; then
+          MATRIX_ITEMS="[]"
+          for row in \
+            'darwin-arm64|macos-latest' \
+            'linux-x64|ubuntu-latest' \
+            'win32-x64|windows-latest'; do
+            PLAT="${row%%|*}"
+            OS="${row##*|}"
+            if [ "$INPUT_FORCE" = "true" ] || [ ! -f "$DIR/${PLAT}.json" ]; then
+              MATRIX_ITEMS="$(jq -c --arg p "$PLAT" --arg o "$OS" '. + [{platform: $p, os: $o}]' <<<"$MATRIX_ITEMS")"
+            fi
+          done
+          COUNT="$(jq 'length' <<<"$MATRIX_ITEMS")"
+          echo "matrix=$MATRIX_ITEMS" >> "$GITHUB_OUTPUT"
+          if [ "$COUNT" -eq 0 ]; then
             echo "All 3 platform profiles already archived for $VER; skipping capture."
             echo "should_run=false" >> "$GITHUB_OUTPUT"
           else
+            echo "Platforms to capture ($COUNT): $MATRIX_ITEMS"
             echo "should_run=true" >> "$GITHUB_OUTPUT"
           fi
 
@@ -76,13 +88,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - platform: darwin-arm64
-            os: macos-latest
-          - platform: linux-x64
-            os: ubuntu-latest
-          - platform: win32-x64
-            os: windows-latest
+        include: ${{ fromJson(needs.check.outputs.matrix) }}
     steps:
       - uses: actions/checkout@v4
 
@@ -175,7 +181,7 @@ jobs:
   archive:
     name: Compare platforms & commit archive
     needs: [check, capture]
-    if: needs.check.outputs.should_run == 'true'
+    if: always() && needs.check.outputs.should_run == 'true' && (needs.capture.result == 'success' || needs.capture.result == 'failure')
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -198,6 +204,11 @@ jobs:
           set -euo pipefail
           DEST="profiles/claude-code-cli/${TARGET_VERSION}"
           mkdir -p "$DEST"
+          FOUND="$(find .work/artifacts -type f -name '*.json' | wc -l)"
+          if [ "$FOUND" -eq 0 ]; then
+            echo "No platform profile artifacts were produced."
+            exit 1
+          fi
           find .work/artifacts -type f -name '*.json' -exec cp {} "$DEST/" \;
           ls -la "$DEST"
           python3 scripts/compare_profiles.py --version "$TARGET_VERSION"
@@ -215,6 +226,13 @@ jobs:
             echo "No profile changes to commit for ${TARGET_VERSION}."
             exit 0
           fi
-          git commit -m "profiles(claude-code-cli): archive ${TARGET_VERSION} (darwin-arm64, linux-x64, win32-x64)"
+          PLATS="$(find "profiles/claude-code-cli/${TARGET_VERSION}" -maxdepth 1 -type f -name '*.json' -exec basename {} .json \; | sort | paste -sd ', ' -)"
+          git commit -m "profiles(claude-code-cli): archive ${TARGET_VERSION} (${PLATS})"
           git pull --rebase origin main
           git push origin main
+
+      - name: Verify all requested platforms succeeded
+        if: needs.capture.result != 'success'
+        run: |
+          echo "Partial archive committed; one or more platform capture jobs failed or timed out in runner queue. Re-run workflow to fill remaining platforms." >> "$GITHUB_STEP_SUMMARY"
+          exit 1

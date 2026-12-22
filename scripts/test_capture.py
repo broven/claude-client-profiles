@@ -33,6 +33,10 @@ class OfflineCaptureTests(unittest.TestCase):
             oc.normalize_header_value("x-claude-code-prev-tool-durations", "Read=14ms,Bash=201ms"),
             "Read=<ms>,Bash=<ms>",
         )
+        self.assertEqual(
+            oc.normalize_header_value("x-claude-code-prev-tool-durations", "Read=4,WebSearch=13"),
+            "Read=<ms>,WebSearch=<ms>",
+        )
 
     def test_parse_billing_header(self):
         bh = oc.parse_billing_header(
