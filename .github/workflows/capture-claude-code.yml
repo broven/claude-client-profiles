@@ -1,0 +1,216 @@
+name: Capture Claude Code CLI Wire Profiles
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Release version to capture (e.g. 2.1.355 or latest)"
+        required: false
+        default: "latest"
+        type: string
+      force:
+        description: "Re-capture even if this version is already archived"
+        required: false
+        default: false
+        type: boolean
+  schedule:
+    # Daily lightweight check; skips matrix if latest version is already archived.
+    - cron: "17 3 * * *"
+
+permissions:
+  contents: write
+
+concurrency:
+  group: capture-claude-code
+  cancel-in-progress: false
+
+jobs:
+  check:
+    name: Resolve version & self-test
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.resolve.outputs.version }}
+      should_run: ${{ steps.resolve.outputs.should_run }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Run capture engine unit tests
+        run: python3 -m unittest -v scripts/test_capture.py
+
+      - name: Resolve target version
+        id: resolve
+        env:
+          INPUT_VERSION: ${{ inputs.version || 'latest' }}
+          INPUT_FORCE: ${{ inputs.force || false }}
+        run: |
+          set -euo pipefail
+          if [ "$INPUT_VERSION" = "latest" ] || [ -z "$INPUT_VERSION" ]; then
+            VER="$(python3 scripts/fetch_release.py latest)"
+          else
+            VER="$INPUT_VERSION"
+          fi
+          echo "Resolved version: $VER"
+          echo "version=$VER" >> "$GITHUB_OUTPUT"
+
+          DIR="profiles/claude-code-cli/$VER"
+          if [ "$INPUT_FORCE" != "true" ] && \
+             [ -f "$DIR/darwin-arm64.json" ] && \
+             [ -f "$DIR/linux-x64.json" ] && \
+             [ -f "$DIR/win32-x64.json" ]; then
+            echo "All 3 platform profiles already archived for $VER; skipping capture."
+            echo "should_run=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "should_run=true" >> "$GITHUB_OUTPUT"
+          fi
+
+  capture:
+    name: Capture (${{ matrix.platform }})
+    needs: [check]
+    if: needs.check.outputs.should_run == 'true'
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - platform: darwin-arm64
+            os: macos-15
+          - platform: linux-x64
+            os: ubuntu-latest
+          - platform: win32-x64
+            os: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Download & SHA-256 verify release binary
+        env:
+          TARGET_VERSION: ${{ needs.check.outputs.version }}
+          TARGET_PLATFORM: ${{ matrix.platform }}
+        run: |
+          python scripts/fetch_release.py download --version "$TARGET_VERSION" --platform "$TARGET_PLATFORM" --out-dir .work/bin
+        shell: bash
+
+      - name: Run 100% air-gapped capture (macOS Seatbelt)
+        if: runner.os == 'macOS'
+        env:
+          TARGET_VERSION: ${{ needs.check.outputs.version }}
+          TARGET_PLATFORM: ${{ matrix.platform }}
+        run: |
+          set -euo pipefail
+          python3 scripts/capture_cli.py \
+            --binary .work/bin/claude \
+            --release-meta .work/bin/release-meta.json \
+            --platform "$TARGET_PLATFORM" \
+            --version "$TARGET_VERSION" \
+            --out ".work/out/${TARGET_PLATFORM}.json"
+
+      - name: Run 100% air-gapped capture (Linux loopback-only netns)
+        if: runner.os == 'Linux'
+        env:
+          TARGET_VERSION: ${{ needs.check.outputs.version }}
+          TARGET_PLATFORM: ${{ matrix.platform }}
+        run: |
+          set -euo pipefail
+          PY_BIN="$(command -v python3)"
+          sudo -E unshare --net -- bash -euo pipefail -c '
+            ip link set lo up
+            exec "$0" scripts/capture_cli.py \
+              --binary .work/bin/claude \
+              --release-meta .work/bin/release-meta.json \
+              --platform "$TARGET_PLATFORM" \
+              --version "$TARGET_VERSION" \
+              --out ".work/out/${TARGET_PLATFORM}.json"
+          ' "$PY_BIN"
+          sudo chown -R "$(id -u):$(id -g)" .work/out
+
+      - name: Run 100% air-gapped capture (Windows Firewall non-loopback block)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        env:
+          TARGET_VERSION: ${{ needs.check.outputs.version }}
+          TARGET_PLATFORM: ${{ matrix.platform }}
+        run: |
+          $ErrorActionPreference = "Stop"
+          $binPath = (Resolve-Path ".work\bin\claude.exe").Path
+          $ruleV4 = "ClaudeCaptureBlockNonLoopbackV4"
+          $ruleV6 = "ClaudeCaptureBlockNonLoopbackV6"
+          New-NetFirewallRule -DisplayName $ruleV4 -Direction Outbound -Program $binPath `
+            -RemoteAddress @("0.0.0.0-126.255.255.255", "128.0.0.0-255.255.255.255") `
+            -Action Block | Out-Null
+          New-NetFirewallRule -DisplayName $ruleV6 -Direction Outbound -Program $binPath `
+            -RemoteAddress @("::/128", "::2-ffff:ffff:ffff:ffff:ffff:ffff:ffff:ffff") `
+            -Action Block | Out-Null
+          try {
+            python scripts/capture_cli.py `
+              --binary $binPath `
+              --release-meta ".work\bin\release-meta.json" `
+              --platform $env:TARGET_PLATFORM `
+              --version $env:TARGET_VERSION `
+              --out ".work\out\$($env:TARGET_PLATFORM).json"
+            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          } finally {
+            Remove-NetFirewallRule -DisplayName $ruleV4 -ErrorAction SilentlyContinue
+            Remove-NetFirewallRule -DisplayName $ruleV6 -ErrorAction SilentlyContinue
+          }
+
+      - name: Upload platform profile artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: profile-${{ matrix.platform }}
+          path: .work/out/${{ matrix.platform }}.json
+          retention-days: 7
+
+  archive:
+    name: Compare platforms & commit archive
+    needs: [check, capture]
+    if: needs.check.outputs.should_run == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Download platform profiles
+        uses: actions/download-artifact@v4
+        with:
+          path: .work/artifacts
+
+      - name: Assemble version directory & generate comparison report
+        env:
+          TARGET_VERSION: ${{ needs.check.outputs.version }}
+        run: |
+          set -euo pipefail
+          DEST="profiles/claude-code-cli/${TARGET_VERSION}"
+          mkdir -p "$DEST"
+          find .work/artifacts -type f -name '*.json' -exec cp {} "$DEST/" \;
+          ls -la "$DEST"
+          python3 scripts/compare_profiles.py --version "$TARGET_VERSION"
+          cat "$DEST/cross-platform-diff.md" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Commit & push archived profiles
+        env:
+          TARGET_VERSION: ${{ needs.check.outputs.version }}
+        run: |
+          set -euo pipefail
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add "profiles/claude-code-cli/${TARGET_VERSION}" profiles/claude-code-cli/latest.json
+          if git diff --cached --quiet; then
+            echo "No profile changes to commit for ${TARGET_VERSION}."
+            exit 0
+          fi
+          git commit -m "profiles(claude-code-cli): archive ${TARGET_VERSION} (darwin-arm64, linux-x64, win32-x64)"
+          git pull --rebase origin main
+          git push origin main
