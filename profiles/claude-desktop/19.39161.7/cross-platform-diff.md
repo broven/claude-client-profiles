@@ -1,0 +1,42 @@
+# Claude Desktop (Embedded CCD) `19.39161.7` — Cross-Platform Wire Profile Comparison
+
+Platforms captured: `win32-x64`
+
+## 1. Binary & Runtime Metadata
+
+| Platform | Bun Version | Build Date | Runner OS | Binary SHA-256 (prefix) |
+| --- | --- | --- | --- | --- |
+| `win32-x64` | `1.5.0` | `2026-12-21T05:34:22.490Z` | `Windows 2025Server (AMD64)` | `93abcc68fac0` |
+
+### Desktop Package Inventory (`app.asar`)
+
+- App version: `19.39161.7` (pub_date: `2026-12-21T05:34:22.490Z`)
+- Electron / Chromium / Node: `45.7.0` / `156.0.8078.129` / `24.23.0`
+- Embedded CCD version(s): `[]` (captured: `2.1.354`)
+- SDK wrapper version(s): `['0.3.354']`
+- Entrypoints referenced: `['desktop_only', 'local-agent']`
+- Client headers referenced: `['anthropic-client-app', 'anthropic-client-capabilities', 'anthropic-client-device-class', 'anthropic-client-feature', 'anthropic-client-os-platform', 'anthropic-client-os-version', 'anthropic-client-platform', 'anthropic-client-request-reason', 'anthropic-client-total-memory-gb', 'anthropic-client-version', 'x-claude-code-managed-settings-checksum', 'x-claude-code-session-id', 'x-claude-code-signature', 'x-claude-code-upload-lane']`
+
+## 2. TLS `ClientHello` Comparison
+
+| Platform | TLS | JA3 Hash | JA4 | Curves | Leading SigAlgs | ALPN | GREASE |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| `win32-x64` | `1.3` | `1523504b38f0fae0d881d4b6554aac1b` | `t13d1713h1_5b57614c22b0_cede769a2fb3` | `X25519MLKEM768, x25519, secp256r1, secp384r1` | `mldsa65, mldsa87, mldsa44, ecdsa_secp256r1_sha256` | `http/1.1` | `False` |
+
+**Result:** TLS `ClientHello` is **100% identical** across all 1 platforms (same JA3, JA4, cipher suites, extensions, curves, key shares, signature algorithms, and ALPN).
+
+## 3. Primary Scenario (`desktop_ccd_1p`) HTTP Header & Body Diff
+
+- Wire header order & casing: **identical** across all platforms (`28` headers).
+- `anthropic-beta` ordered list: **identical** across all platforms (`13` betas).
+- JSON body top-level key order: **identical** across all platforms (`['model', 'messages', 'system', 'tools', 'metadata', 'max_tokens', 'thinking', 'context_management', 'output_config', 'diagnostics', 'stream']`).
+
+## 4. Scenario Capture Coverage
+
+| Scenario | `win32-x64` |
+| --- | --- |
+| `desktop_ccd_1p` | 1 msgs (rc=0) |
+| `desktop_ccd_3p` | 1 msgs (rc=0) |
+| `desktop_cowork_local_agent` | 1 msgs (rc=0) |
+| `desktop_oneshot_side_query` | 1 msgs (rc=0) |
+| `desktop_title_gen_cli` | 1 msgs (rc=0) |
