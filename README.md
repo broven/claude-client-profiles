@@ -1,26 +1,45 @@
 # claude-client-profiles
 
-Automated, 100% air-gapped archive of official Claude client outbound wire profiles across macOS (`darwin-arm64`), Linux (`linux-x64`), and Windows (`win32-x64`).
+Automated, 100% air-gapped wire-profile archive for official Claude clients across macOS, Linux, and Windows:
 
-Each archived release records:
+- **Claude Code CLI** (`claude-code-cli`): `darwin-arm64`, `linux-x64`, `win32-x64`
+- **Claude Agent SDK — TypeScript** (`claude-agent-sdk-ts`, `@anthropic-ai/claude-agent-sdk`): `darwin-arm64`, `linux-x64`, `win32-x64`
+- **Claude Agent SDK — Python** (`claude-agent-sdk-py`, `claude-agent-sdk`): `darwin-arm64`, `linux-x64`, `win32-x64`
+- **Claude Desktop** (`claude-desktop`, static `app.asar` inventory + embedded CCD 5-scenario capture): `darwin-arm64`, `win32-x64`
 
-- **TLS `ClientHello` fingerprint**: TLS version, JA3 / JA4 / JA4_r, cipher suites, extensions & order, supported groups (curves), key share groups & lengths, signature algorithms (including post-quantum ML-DSA codepoints), ALPN, GREASE, padding.
-- **HTTP/1.1 wire framing**: exact header casing, wire order, redacted/normalized values, ordered `anthropic-beta` values.
-- **JSON request body structural shape**: top-level key order, `system` / billing header parameter order, `metadata.user_id` format and key order, `thinking`, `output_config`, `diagnostics`, `context_management`, `tools`, `tool_choice`, `messages` shapes.
-- **Cross-platform & cross-version diff reports**: `cross-platform-diff.md` and `version-diff.md`.
+Every release is captured inside a loopback-only mock proxy (`127.0.0.1`) with OS-level egress blocking so **zero requests ever reach Anthropic's API, OAuth, or telemetry endpoints**.
 
-## Air-Gap Guarantee
+## What is captured per release & platform
 
-Zero requests are ever sent to Anthropic API, OAuth, or telemetry endpoints during capture:
+- **TLS `ClientHello`** (parsed directly from raw bytes before TLS termination):
+  - Record length, TLS versions, JA3 / JA3 hash, JA4 / JA4_r
+  - Cipher suites (ordered), extensions (ordered), supported groups / curves (including post-quantum `X25519MLKEM768`), key share groups & lengths
+  - Signature algorithms (including ML-DSA-65/87/44), ALPN, GREASE, padding
+- **HTTP/1.1 wire headers**:
+  - Exact wire header order and casing
+  - Normalized header values (`Authorization`, `x-api-key`, UUIDs, dynamic ports, and tool durations redacted/normalized)
+- **JSON request body structure**:
+  - Top-level key order
+  - Ordered `anthropic-beta` list
+  - `x-anthropic-billing-header` parameter order and format
+  - `metadata.user_id` format and key order
+  - `thinking`, `output_config`, `context_management`, `tools`, and `diagnostics` structural shape
+- **Desktop static package inventory (`inventory.json`)**:
+  - Headless inspection of official macOS `.zip` and Windows `.nupkg` `app.asar` archives (Electron / Chromium / Node versions, SDK wrapper pin, client headers, betas, entrypoints)
 
-1. Only static public release binaries are downloaded and SHA-256 verified against `downloads.claude.ai/claude-code-releases/<version>/manifest.json`.
-2. During capture, all traffic routes to an in-process loopback (`127.0.0.1`) HTTP CONNECT + TLS-terminating mock responder that never opens outbound sockets.
-3. Kernel-level egress isolation is enforced on all three platforms:
-   - **macOS (`macos-15`)**: Seatbelt `sandbox-exec` denying all non-localhost outbound IP connections.
-   - **Linux (`ubuntu-latest`)**: `unshare --net` loopback-only network namespace (no external interfaces).
-   - **Windows (`windows-latest`)**: Windows Firewall outbound block rules for `claude.exe` on all non-loopback IPv4/IPv6 ranges.
+## Air-gap guarantee
 
-## Directory Layout
+During capture, only public static release distributions (`downloads.claude.ai`, npm, PyPI) are accessed beforehand to download and verify binaries/packages. During execution:
+
+| Platform | Kernel / OS-level zero-egress isolation |
+| --- | --- |
+| `darwin-arm64` | macOS Seatbelt (`sandbox-exec`) denying all outbound IP except `localhost` |
+| `linux-x64` | Isolated network namespace (`unshare --net`) with only `lo` brought up |
+| `win32-x64` | Windows Firewall outbound `Block` rules on all non-loopback IPv4/IPv6 ranges for captured executables |
+
+All scenarios use synthetic placeholder credentials (`sk-ant-oat01-...` / `sk-ant-api03-...`) and a synthetic loopback SSE/JSON responder.
+
+## Repository layout
 
 ```text
 profiles/
@@ -32,9 +51,52 @@ profiles/
       win32-x64.json
       cross-platform-diff.md
       version-diff.md
+  claude-agent-sdk-ts/
+    latest.json
+    <version>/
+      darwin-arm64.json
+      linux-x64.json
+      win32-x64.json
+      cross-platform-diff.md
+      version-diff.md
+  claude-agent-sdk-py/
+    latest.json
+    <version>/
+      darwin-arm64.json
+      linux-x64.json
+      win32-x64.json
+      cross-platform-diff.md
+      version-diff.md
+  claude-desktop/
+    latest.json
+    <version>/
+      inventory.json
+      darwin-arm64.json
+      win32-x64.json
+      cross-platform-diff.md
+      version-diff.md
 ```
 
-## Triggering a Capture
+## Triggering captures
 
-- **Automatic**: Daily check (`03:17 UTC`) resolves the latest release version and runs the 3-OS capture matrix only when a new version is not yet archived.
-- **Manual**: Trigger the `Capture Claude Code CLI Wire Profiles` workflow via `workflow_dispatch` with `version` (`latest` or an explicit version such as `2.1.355`) and optional `force: true`.
+All three workflows run on a daily schedule (skipping platforms already archived) and can be triggered manually via `workflow_dispatch`:
+
+```bash
+gh workflow run capture-claude-code.yml -f version=latest
+gh workflow run capture-agent-sdk.yml -f ts_version=latest -f py_version=latest
+gh workflow run capture-claude-desktop.yml -f version=latest
+```
+
+## Running locally
+
+```bash
+# Unit tests
+python3 -m unittest -v scripts/test_capture.py
+
+# Claude Code CLI
+python3 scripts/fetch_release.py download --version latest --out-dir .work/bin
+python3 scripts/capture_cli.py --binary .work/bin/claude --release-meta .work/bin/release-meta.json --out .work/profile.json
+
+# Claude Desktop headless inventory + embedded CCD capture
+python3 scripts/fetch_desktop.py inventory --version latest --out .work/inventory.json
+```

@@ -132,6 +132,20 @@ class OfflineCaptureTests(unittest.TestCase):
         self.assertIn("100% identical", md)
         self.assertIn("X-Stainless-OS", md)
 
+        inv = {
+            "app_version": "19.39161.7",
+            "pub_date": "2026-12-21T05:34:22.490Z",
+            "primary_ccd_version": "2.1.354",
+            "runtime": {"electron": "45.7.0", "chromium": "156.0.8078.129", "node": "24.23.0"},
+            "asar_signals": {"embedded_ccd_versions": [], "sdk_wrapper_versions": ["0.3.354"], "entrypoints": ["local-agent"], "client_headers": ["anthropic-client-platform"]},
+        }
+        dmd = cp.build_cross_platform_markdown(
+            "19.39161.7", {"darwin-arm64": p1, "win32-x64": p2}, client="claude-desktop", inventory=inv
+        )
+        self.assertIn("Claude Desktop (Embedded CCD)", dmd)
+        self.assertIn("45.7.0", dmd)
+        self.assertIn("2.1.354", dmd)
+
 
 if __name__ == "__main__":
     unittest.main()

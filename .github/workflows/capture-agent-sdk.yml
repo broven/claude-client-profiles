@@ -1,0 +1,380 @@
+name: Capture Claude Agent SDK Wire Profiles (TS & Python)
+
+on:
+  workflow_dispatch:
+    inputs:
+      ts_version:
+        description: "npm @anthropic-ai/claude-agent-sdk version (e.g. 0.3.355 or latest)"
+        required: false
+        default: "latest"
+        type: string
+      py_version:
+        description: "PyPI claude-agent-sdk version (e.g. 0.2.202 or latest)"
+        required: false
+        default: "latest"
+        type: string
+      force:
+        description: "Re-capture even if version is already archived"
+        required: false
+        default: false
+        type: boolean
+  schedule:
+    - cron: "27 3 * * *"
+
+permissions:
+  contents: write
+
+concurrency:
+  group: capture-agent-sdk
+  cancel-in-progress: false
+
+jobs:
+  check:
+    name: Resolve SDK versions & self-test
+    runs-on: ubuntu-latest
+    outputs:
+      ts_version: ${{ steps.resolve.outputs.ts_version }}
+      py_version: ${{ steps.resolve.outputs.py_version }}
+      ts_should_run: ${{ steps.resolve.outputs.ts_should_run }}
+      py_should_run: ${{ steps.resolve.outputs.py_should_run }}
+      ts_matrix: ${{ steps.resolve.outputs.ts_matrix }}
+      py_matrix: ${{ steps.resolve.outputs.py_matrix }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Run capture engine unit tests
+        run: python3 -m unittest -v scripts/test_capture.py
+
+      - name: Resolve latest TS & Python SDK versions
+        id: resolve
+        env:
+          INPUT_TS_VERSION: ${{ inputs.ts_version || 'latest' }}
+          INPUT_PY_VERSION: ${{ inputs.py_version || 'latest' }}
+          INPUT_FORCE: ${{ inputs.force || false }}
+        run: |
+          set -euo pipefail
+          if [ "$INPUT_TS_VERSION" = "latest" ] || [ -z "$INPUT_TS_VERSION" ]; then
+            TS_VER="$(curl -fsSL https://registry.npmjs.org/@anthropic-ai/claude-agent-sdk/latest | jq -r '.version')"
+          else
+            TS_VER="$INPUT_TS_VERSION"
+          fi
+          if [ "$INPUT_PY_VERSION" = "latest" ] || [ -z "$INPUT_PY_VERSION" ]; then
+            PY_VER="$(curl -fsSL https://pypi.org/pypi/claude-agent-sdk/json | jq -r '.info.version')"
+          else
+            PY_VER="$INPUT_PY_VERSION"
+          fi
+          echo "Resolved TS SDK: $TS_VER, Python SDK: $PY_VER"
+          echo "ts_version=$TS_VER" >> "$GITHUB_OUTPUT"
+          echo "py_version=$PY_VER" >> "$GITHUB_OUTPUT"
+
+          build_matrix() {
+            local dir="$1"
+            local items="[]"
+            for row in \
+              'darwin-arm64|macos-latest' \
+              'linux-x64|ubuntu-latest' \
+              'win32-x64|windows-latest'; do
+              local plat="${row%%|*}"
+              local os="${row##*|}"
+              if [ "$INPUT_FORCE" = "true" ] || [ ! -f "$dir/${plat}.json" ]; then
+                items="$(jq -c --arg p "$plat" --arg o "$os" '. + [{platform: $p, os: $o}]' <<<"$items")"
+              fi
+            done
+            echo "$items"
+          }
+
+          TS_MAT="$(build_matrix "profiles/claude-agent-sdk-ts/$TS_VER")"
+          PY_MAT="$(build_matrix "profiles/claude-agent-sdk-py/$PY_VER")"
+          echo "ts_matrix=$TS_MAT" >> "$GITHUB_OUTPUT"
+          echo "py_matrix=$PY_MAT" >> "$GITHUB_OUTPUT"
+          [ "$(jq 'length' <<<"$TS_MAT")" -gt 0 ] && echo "ts_should_run=true" >> "$GITHUB_OUTPUT" || echo "ts_should_run=false" >> "$GITHUB_OUTPUT"
+          [ "$(jq 'length' <<<"$PY_MAT")" -gt 0 ] && echo "py_should_run=true" >> "$GITHUB_OUTPUT" || echo "py_should_run=false" >> "$GITHUB_OUTPUT"
+
+  capture-ts:
+    name: Capture TS SDK (${{ matrix.platform }})
+    needs: [check]
+    if: needs.check.outputs.ts_should_run == 'true'
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        include: ${{ fromJson(needs.check.outputs.ts_matrix) }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: Install @anthropic-ai/claude-agent-sdk from npm
+        shell: bash
+        env:
+          TARGET_VERSION: ${{ needs.check.outputs.ts_version }}
+        run: |
+          set -euo pipefail
+          mkdir -p .work/ts
+          cd .work/ts
+          npm init -y >/dev/null
+          npm install --no-audit --no-fund "@anthropic-ai/claude-agent-sdk@${TARGET_VERSION}"
+
+      - name: Air-gapped capture (macOS Seatbelt)
+        if: runner.os == 'macOS'
+        env:
+          TARGET_VERSION: ${{ needs.check.outputs.ts_version }}
+          TARGET_PLATFORM: ${{ matrix.platform }}
+        run: |
+          set -euo pipefail
+          python3 scripts/capture_sdk.py \
+            --sdk ts \
+            --sdk-dir .work/ts \
+            --node-bin "$(command -v node)" \
+            --platform "$TARGET_PLATFORM" \
+            --version "$TARGET_VERSION" \
+            --out ".work/out-ts/${TARGET_PLATFORM}.json"
+
+      - name: Air-gapped capture (Linux loopback-only netns)
+        if: runner.os == 'Linux'
+        env:
+          TARGET_VERSION: ${{ needs.check.outputs.ts_version }}
+          TARGET_PLATFORM: ${{ matrix.platform }}
+        run: |
+          set -euo pipefail
+          PY_BIN="$(command -v python3)"
+          NODE_BIN="$(command -v node)"
+          RUN_USER="$(id -un)"
+          sudo unshare --net -- bash -euo pipefail -c '
+            PY_BIN="$1"; NODE_BIN="$2"; RUN_USER="$3"; PLAT="$4"; VER="$5"
+            ip link set lo up
+            exec sudo -u "$RUN_USER" "$PY_BIN" scripts/capture_sdk.py \
+              --sdk ts --sdk-dir .work/ts --node-bin "$NODE_BIN" \
+              --platform "$PLAT" --version "$VER" --out ".work/out-ts/${PLAT}.json"
+          ' _ "$PY_BIN" "$NODE_BIN" "$RUN_USER" "$TARGET_PLATFORM" "$TARGET_VERSION"
+
+      - name: Air-gapped capture (Windows Firewall non-loopback block)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        env:
+          TARGET_VERSION: ${{ needs.check.outputs.ts_version }}
+          TARGET_PLATFORM: ${{ matrix.platform }}
+        run: |
+          $ErrorActionPreference = "Stop"
+          $nodeBin = (Get-Command node).Source
+          $bundledBin = (python scripts/capture_sdk.py --sdk ts --sdk-dir .work/ts --print-bundled-binary).Trim()
+          $progs = @($nodeBin)
+          if ($bundledBin) { $progs += $bundledBin }
+          $rules = @()
+          $idx = 0
+          foreach ($prog in $progs) {
+            $idx++
+            $r4 = "ClaudeSdkTsBlockV4_$idx"
+            $r6 = "ClaudeSdkTsBlockV6_$idx"
+            New-NetFirewallRule -DisplayName $r4 -Direction Outbound -Program $prog `
+              -RemoteAddress @("0.0.0.0-126.255.255.255", "128.0.0.0-255.255.255.255") -Action Block | Out-Null
+            New-NetFirewallRule -DisplayName $r6 -Direction Outbound -Program $prog `
+              -RemoteAddress @("::/128", "::2-ffff:ffff:ffff:ffff:ffff:ffff:ffff:ffff") -Action Block | Out-Null
+            $rules += $r4, $r6
+          }
+          try {
+            python scripts/capture_sdk.py `
+              --sdk ts --sdk-dir .work/ts --node-bin $nodeBin `
+              --platform $env:TARGET_PLATFORM --version $env:TARGET_VERSION `
+              --out ".work\out-ts\$($env:TARGET_PLATFORM).json"
+            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          } finally {
+            foreach ($r in $rules) {
+              Remove-NetFirewallRule -DisplayName $r -ErrorAction SilentlyContinue
+            }
+          }
+
+      - name: Upload TS SDK profile artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: sdk-ts-${{ matrix.platform }}
+          path: .work/out-ts/${{ matrix.platform }}.json
+          retention-days: 7
+
+  capture-py:
+    name: Capture Python SDK (${{ matrix.platform }})
+    needs: [check]
+    if: needs.check.outputs.py_should_run == 'true'
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        include: ${{ fromJson(needs.check.outputs.py_matrix) }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install claude-agent-sdk from PyPI into isolated venv
+        shell: bash
+        env:
+          TARGET_VERSION: ${{ needs.check.outputs.py_version }}
+        run: |
+          set -euo pipefail
+          python -m venv .work/py-venv
+          if [ -x ".work/py-venv/Scripts/python.exe" ]; then
+            VENV_PY=".work/py-venv/Scripts/python.exe"
+          else
+            VENV_PY=".work/py-venv/bin/python"
+          fi
+          "$VENV_PY" -m pip install --quiet --upgrade pip
+          "$VENV_PY" -m pip install --quiet "claude-agent-sdk==${TARGET_VERSION}"
+
+      - name: Air-gapped capture (macOS Seatbelt)
+        if: runner.os == 'macOS'
+        env:
+          TARGET_VERSION: ${{ needs.check.outputs.py_version }}
+          TARGET_PLATFORM: ${{ matrix.platform }}
+        run: |
+          set -euo pipefail
+          python3 scripts/capture_sdk.py \
+            --sdk py \
+            --python-bin .work/py-venv/bin/python \
+            --platform "$TARGET_PLATFORM" \
+            --version "$TARGET_VERSION" \
+            --out ".work/out-py/${TARGET_PLATFORM}.json"
+
+      - name: Air-gapped capture (Linux loopback-only netns)
+        if: runner.os == 'Linux'
+        env:
+          TARGET_VERSION: ${{ needs.check.outputs.py_version }}
+          TARGET_PLATFORM: ${{ matrix.platform }}
+        run: |
+          set -euo pipefail
+          PY_BIN="$(command -v python3)"
+          VENV_PY="$(readlink -f .work/py-venv/bin/python)"
+          RUN_USER="$(id -un)"
+          sudo unshare --net -- bash -euo pipefail -c '
+            PY_BIN="$1"; VENV_PY="$2"; RUN_USER="$3"; PLAT="$4"; VER="$5"
+            ip link set lo up
+            exec sudo -u "$RUN_USER" "$PY_BIN" scripts/capture_sdk.py \
+              --sdk py --python-bin "$VENV_PY" \
+              --platform "$PLAT" --version "$VER" --out ".work/out-py/${PLAT}.json"
+          ' _ "$PY_BIN" "$VENV_PY" "$RUN_USER" "$TARGET_PLATFORM" "$TARGET_VERSION"
+
+      - name: Air-gapped capture (Windows Firewall non-loopback block)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        env:
+          TARGET_VERSION: ${{ needs.check.outputs.py_version }}
+          TARGET_PLATFORM: ${{ matrix.platform }}
+        run: |
+          $ErrorActionPreference = "Stop"
+          $venvPy = (Resolve-Path ".work\py-venv\Scripts\python.exe").Path
+          $bundledBin = (python scripts/capture_sdk.py --sdk py --python-bin $venvPy --print-bundled-binary).Trim()
+          $progs = @($venvPy)
+          if ($bundledBin) { $progs += $bundledBin }
+          $rules = @()
+          $idx = 0
+          foreach ($prog in $progs) {
+            $idx++
+            $r4 = "ClaudeSdkPyBlockV4_$idx"
+            $r6 = "ClaudeSdkPyBlockV6_$idx"
+            New-NetFirewallRule -DisplayName $r4 -Direction Outbound -Program $prog `
+              -RemoteAddress @("0.0.0.0-126.255.255.255", "128.0.0.0-255.255.255.255") -Action Block | Out-Null
+            New-NetFirewallRule -DisplayName $r6 -Direction Outbound -Program $prog `
+              -RemoteAddress @("::/128", "::2-ffff:ffff:ffff:ffff:ffff:ffff:ffff:ffff") -Action Block | Out-Null
+            $rules += $r4, $r6
+          }
+          try {
+            python scripts/capture_sdk.py `
+              --sdk py --python-bin $venvPy `
+              --platform $env:TARGET_PLATFORM --version $env:TARGET_VERSION `
+              --out ".work\out-py\$($env:TARGET_PLATFORM).json"
+            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          } finally {
+            foreach ($r in $rules) {
+              Remove-NetFirewallRule -DisplayName $r -ErrorAction SilentlyContinue
+            }
+          }
+
+      - name: Upload Python SDK profile artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: sdk-py-${{ matrix.platform }}
+          path: .work/out-py/${{ matrix.platform }}.json
+          retention-days: 7
+
+  archive:
+    name: Compare & commit Agent SDK archives
+    needs: [check, capture-ts, capture-py]
+    if: always() && (needs.check.outputs.ts_should_run == 'true' || needs.check.outputs.py_should_run == 'true')
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Download SDK profile artifacts
+        uses: actions/download-artifact@v4
+        with:
+          path: .work/artifacts
+
+      - name: Assemble archives & generate comparison reports
+        env:
+          TS_VER: ${{ needs.check.outputs.ts_version }}
+          PY_VER: ${{ needs.check.outputs.py_version }}
+        run: |
+          set -euo pipefail
+          ANY=0
+          if compgen -G ".work/artifacts/sdk-ts-*/*.json" >/dev/null; then
+            DEST="profiles/claude-agent-sdk-ts/${TS_VER}"
+            mkdir -p "$DEST"
+            cp .work/artifacts/sdk-ts-*/*.json "$DEST/"
+            python3 scripts/compare_profiles.py --client claude-agent-sdk-ts --version "$TS_VER"
+            cat "$DEST/cross-platform-diff.md" >> "$GITHUB_STEP_SUMMARY"
+            ANY=1
+          fi
+          if compgen -G ".work/artifacts/sdk-py-*/*.json" >/dev/null; then
+            DEST="profiles/claude-agent-sdk-py/${PY_VER}"
+            mkdir -p "$DEST"
+            cp .work/artifacts/sdk-py-*/*.json "$DEST/"
+            python3 scripts/compare_profiles.py --client claude-agent-sdk-py --version "$PY_VER"
+            cat "$DEST/cross-platform-diff.md" >> "$GITHUB_STEP_SUMMARY"
+            ANY=1
+          fi
+          if [ "$ANY" -eq 0 ]; then
+            echo "No SDK profile artifacts produced."
+            exit 1
+          fi
+
+      - name: Commit & push archived SDK profiles
+        env:
+          TS_VER: ${{ needs.check.outputs.ts_version }}
+          PY_VER: ${{ needs.check.outputs.py_version }}
+        run: |
+          set -euo pipefail
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add profiles/claude-agent-sdk-ts profiles/claude-agent-sdk-py 2>/dev/null || true
+          if git diff --cached --quiet; then
+            echo "No Agent SDK profile changes to commit."
+            exit 0
+          fi
+          git commit -m "profiles(agent-sdk): archive ts=${TS_VER} py=${PY_VER}"
+          git pull --rebase origin main
+          git push origin main
+
+      - name: Verify all requested SDK platforms succeeded
+        if: (needs.check.outputs.ts_should_run == 'true' && needs.capture-ts.result != 'success') || (needs.check.outputs.py_should_run == 'true' && needs.capture-py.result != 'success')
+        run: |
+          echo "Partial SDK archive committed; one or more platform jobs did not complete. Re-run workflow to fill remaining platforms." >> "$GITHUB_STEP_SUMMARY"
+          exit 1

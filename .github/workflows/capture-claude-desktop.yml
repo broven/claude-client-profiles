@@ -1,0 +1,236 @@
+name: Capture Claude Desktop Wire Profiles
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Claude Desktop release version (e.g. 19.39161.7 or latest)"
+        required: false
+        default: "latest"
+        type: string
+      force:
+        description: "Re-capture even if this Desktop version is already archived"
+        required: false
+        default: false
+        type: boolean
+  schedule:
+    - cron: "37 3 * * *"
+
+permissions:
+  contents: write
+
+concurrency:
+  group: capture-claude-desktop
+  cancel-in-progress: false
+
+jobs:
+  inventory:
+    name: Inspect Desktop packages & resolve embedded CCD
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.resolve.outputs.version }}
+      ccd_version: ${{ steps.resolve.outputs.ccd_version }}
+      should_run: ${{ steps.resolve.outputs.should_run }}
+      matrix: ${{ steps.resolve.outputs.matrix }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Run capture engine unit tests
+        run: python3 -m unittest -v scripts/test_capture.py
+
+      - name: Resolve Desktop version & inspect app.asar headlessly
+        id: resolve
+        env:
+          INPUT_VERSION: ${{ inputs.version || 'latest' }}
+          INPUT_FORCE: ${{ inputs.force || false }}
+        run: |
+          set -euo pipefail
+          if [ "$INPUT_VERSION" = "latest" ] || [ -z "$INPUT_VERSION" ]; then
+            VER="$(python3 scripts/fetch_desktop.py latest)"
+          else
+            VER="$INPUT_VERSION"
+          fi
+          echo "Resolved Claude Desktop version: $VER"
+          echo "version=$VER" >> "$GITHUB_OUTPUT"
+
+          DIR="profiles/claude-desktop/$VER"
+          MATRIX_ITEMS="[]"
+          for row in \
+            'darwin-arm64|macos-latest' \
+            'win32-x64|windows-latest'; do
+            PLAT="${row%%|*}"
+            OS="${row##*|}"
+            if [ "$INPUT_FORCE" = "true" ] || [ ! -f "$DIR/${PLAT}.json" ]; then
+              MATRIX_ITEMS="$(jq -c --arg p "$PLAT" --arg o "$OS" '. + [{platform: $p, os: $o}]' <<<"$MATRIX_ITEMS")"
+            fi
+          done
+          COUNT="$(jq 'length' <<<"$MATRIX_ITEMS")"
+          echo "matrix=$MATRIX_ITEMS" >> "$GITHUB_OUTPUT"
+
+          if [ "$COUNT" -eq 0 ] && [ -f "$DIR/inventory.json" ] && [ "$INPUT_FORCE" != "true" ]; then
+            echo "Desktop $VER inventory & all platform profiles already archived; skipping."
+            echo "should_run=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+
+          mkdir -p .work/desktop
+          python3 scripts/fetch_desktop.py inventory --version "$VER" --out .work/desktop/inventory.json
+          CCD_VER="$(jq -r '.primary_ccd_version // empty' .work/desktop/inventory.json)"
+          if [ -z "$CCD_VER" ]; then
+            CCD_VER="$(python3 scripts/fetch_release.py latest)"
+            echo "No pinned CCD version found in app.asar; falling back to latest CLI $CCD_VER"
+          fi
+          echo "ccd_version=$CCD_VER" >> "$GITHUB_OUTPUT"
+          echo "should_run=true" >> "$GITHUB_OUTPUT"
+
+      - name: Upload Desktop inventory artifact
+        if: steps.resolve.outputs.should_run == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: desktop-inventory
+          path: .work/desktop/inventory.json
+          retention-days: 7
+
+  capture:
+    name: Capture Desktop CCD (${{ matrix.platform }})
+    needs: [inventory]
+    if: needs.inventory.outputs.should_run == 'true' && needs.inventory.outputs.matrix != '[]'
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        include: ${{ fromJson(needs.inventory.outputs.matrix) }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Download Desktop inventory artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: desktop-inventory
+          path: .work/desktop
+
+      - name: Download & SHA-256 verify pinned CCD native binary
+        shell: bash
+        env:
+          CCD_VERSION: ${{ needs.inventory.outputs.ccd_version }}
+          TARGET_PLATFORM: ${{ matrix.platform }}
+        run: |
+          python scripts/fetch_release.py download --version "$CCD_VERSION" --platform "$TARGET_PLATFORM" --out-dir .work/bin
+
+      - name: Air-gapped capture (macOS Seatbelt)
+        if: runner.os == 'macOS'
+        env:
+          TARGET_PLATFORM: ${{ matrix.platform }}
+        run: |
+          set -euo pipefail
+          python3 scripts/capture_desktop.py \
+            --binary .work/bin/claude \
+            --inventory .work/desktop/inventory.json \
+            --release-meta .work/bin/release-meta.json \
+            --platform "$TARGET_PLATFORM" \
+            --out ".work/out/${TARGET_PLATFORM}.json"
+
+      - name: Air-gapped capture (Windows Firewall non-loopback block)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        env:
+          TARGET_PLATFORM: ${{ matrix.platform }}
+        run: |
+          $ErrorActionPreference = "Stop"
+          $binPath = (Resolve-Path ".work\bin\claude.exe").Path
+          $ruleV4 = "ClaudeDesktopCcdBlockV4"
+          $ruleV6 = "ClaudeDesktopCcdBlockV6"
+          New-NetFirewallRule -DisplayName $ruleV4 -Direction Outbound -Program $binPath `
+            -RemoteAddress @("0.0.0.0-126.255.255.255", "128.0.0.0-255.255.255.255") -Action Block | Out-Null
+          New-NetFirewallRule -DisplayName $ruleV6 -Direction Outbound -Program $binPath `
+            -RemoteAddress @("::/128", "::2-ffff:ffff:ffff:ffff:ffff:ffff:ffff:ffff") -Action Block | Out-Null
+          try {
+            python scripts/capture_desktop.py `
+              --binary $binPath `
+              --inventory ".work\desktop\inventory.json" `
+              --release-meta ".work\bin\release-meta.json" `
+              --platform $env:TARGET_PLATFORM `
+              --out ".work\out\$($env:TARGET_PLATFORM).json"
+            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          } finally {
+            Remove-NetFirewallRule -DisplayName $ruleV4 -ErrorAction SilentlyContinue
+            Remove-NetFirewallRule -DisplayName $ruleV6 -ErrorAction SilentlyContinue
+          }
+
+      - name: Upload Desktop platform profile artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: desktop-${{ matrix.platform }}
+          path: .work/out/${{ matrix.platform }}.json
+          retention-days: 7
+
+  archive:
+    name: Compare & commit Desktop archive
+    needs: [inventory, capture]
+    if: always() && needs.inventory.outputs.should_run == 'true' && needs.capture.result != 'skipped'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Download Desktop artifacts
+        uses: actions/download-artifact@v4
+        with:
+          path: .work/artifacts
+
+      - name: Assemble version directory & generate comparison report
+        env:
+          TARGET_VERSION: ${{ needs.inventory.outputs.version }}
+        run: |
+          set -euo pipefail
+          DEST="profiles/claude-desktop/${TARGET_VERSION}"
+          mkdir -p "$DEST"
+          cp .work/artifacts/desktop-inventory/inventory.json "$DEST/inventory.json"
+          if compgen -G ".work/artifacts/desktop-*/*.json" >/dev/null; then
+            for f in .work/artifacts/desktop-*/*.json; do
+              base="$(basename "$f")"
+              if [ "$base" != "inventory.json" ]; then
+                cp "$f" "$DEST/$base"
+              fi
+            done
+          fi
+          ls -la "$DEST"
+          python3 scripts/compare_profiles.py --client claude-desktop --version "$TARGET_VERSION"
+          cat "$DEST/cross-platform-diff.md" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Commit & push archived Desktop profiles
+        env:
+          TARGET_VERSION: ${{ needs.inventory.outputs.version }}
+        run: |
+          set -euo pipefail
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add "profiles/claude-desktop/${TARGET_VERSION}" profiles/claude-desktop/latest.json
+          if git diff --cached --quiet; then
+            echo "No Desktop profile changes to commit for ${TARGET_VERSION}."
+            exit 0
+          fi
+          PLATS="$(find "profiles/claude-desktop/${TARGET_VERSION}" -maxdepth 1 -type f -name '*.json' ! -name 'inventory.json' -exec basename {} .json \; | sort | paste -sd ', ' -)"
+          git commit -m "profiles(claude-desktop): archive ${TARGET_VERSION} (${PLATS})"
+          git pull --rebase origin main
+          git push origin main
+
+      - name: Verify all requested Desktop platforms succeeded
+        if: needs.capture.result != 'success'
+        run: |
+          echo "Partial Desktop archive committed; one or more platform jobs did not complete. Re-run workflow to fill remaining platforms." >> "$GITHUB_STEP_SUMMARY"
+          exit 1
