@@ -1052,6 +1052,7 @@ def capture_scenario(binary_path: str, cert_dir: str, name: str, cli_args: list[
                      extra_env: dict | None = None, stdin_data: bytes | None = None,
                      use_proxy: bool = True, use_base_url: bool = False,
                      timeout: int = 35, response_handler=None, seed_version: str = "2.1.355") -> dict:
+    binary_path = os.path.abspath(binary_path)
     srv = OfflineCaptureServer(cert_dir=cert_dir, response_handler=response_handler).start()
     home_dir = tempfile.mkdtemp(prefix="cc-offline-home-")
     try:

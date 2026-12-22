@@ -280,6 +280,7 @@ def main() -> None:
     parser.add_argument("--only", default="", help="Optional comma-separated scenario IDs to run")
     args = parser.parse_args()
 
+    binary_path = os.path.abspath(args.binary)
     meta: dict = {}
     if args.release_meta and os.path.exists(args.release_meta):
         with open(args.release_meta, "r", encoding="utf-8") as f:
@@ -287,7 +288,7 @@ def main() -> None:
 
     version = args.version or meta.get("version") or "unknown"
     plat = args.platform or meta.get("platform") or f"{platform.system().lower()}-{platform.machine().lower()}"
-    bin_meta = detect_binary_meta(args.binary)
+    bin_meta = detect_binary_meta(binary_path)
 
     only_set = {x.strip() for x in args.only.split(",") if x.strip()} if args.only else None
     scenarios = build_scenarios(version)
