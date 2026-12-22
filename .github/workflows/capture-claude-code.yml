@@ -181,7 +181,7 @@ jobs:
   archive:
     name: Compare platforms & commit archive
     needs: [check, capture]
-    if: always() && needs.check.outputs.should_run == 'true' && (needs.capture.result == 'success' || needs.capture.result == 'failure')
+    if: always() && needs.check.outputs.should_run == 'true' && needs.capture.result != 'skipped'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
