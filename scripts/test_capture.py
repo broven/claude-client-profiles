@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Unit tests for offline_capture.py and compare_profiles.py."""
 
+import json
 import os
 import socket
 import ssl
@@ -198,6 +199,180 @@ class OfflineCaptureTests(unittest.TestCase):
         self.assertEqual(r3["derived_min_compatible_version"], "2.1.81")
         b_kinds = {b["kind"] for b in r3["breaking_boundaries"]}
         self.assertEqual(b_kinds, {"billing_cch_format_changed", "billing_header_params_added"})
+
+    def test_builtin_tool_extraction_and_mcp_filtering(self):
+        tools = [
+            {"name": "Write"},
+            {"name": "Bash"},
+            {"name": "Read"},
+            {"name": "Bash"},  # duplicate
+            {"name": "mcp__test__ping"},
+            {"name": "MCP__custom__exec"},
+            {"name": ""},
+            {"name": "   "},
+            {"type": "mcp_toolset"},  # no name
+            "not-a-dict",
+        ]
+        # Include >30 tools to verify no truncation occurs
+        tools.extend({"name": f"Tool{i:02d}"} for i in range(32))
+        body = json.dumps({"model": "claude-sonnet-4-6", "tools": tools, "messages": []}).encode("utf-8")
+        shape = oc.extract_body_shape(body, [])
+        t_info = shape["tools"]
+
+        expected_builtins = sorted(["Bash", "Read", "Write"] + [f"Tool{i:02d}" for i in range(32)])
+        self.assertEqual(t_info["builtin_tool_names"], expected_builtins)
+        self.assertEqual(len(t_info["names"]), 38)  # all non-empty string names preserved without [:30] cutoff
+        self.assertNotIn("mcp__test__ping", t_info["builtin_tool_names"])
+        self.assertNotIn("MCP__custom__exec", t_info["builtin_tool_names"])
+
+        # summarize_builtin_tools handles both new builtin_tool_names and legacy names-only records
+        scenarios = {
+            "primary": {
+                "messages": [
+                    {"body_shape": {"tools": {"builtin_tool_names": ["Agent", "Bash"]}}},
+                ],
+            },
+            "legacy_only": {
+                "messages": [
+                    {"body_shape": {"tools": {"names": ["Write", "mcp__local__foo", "Read"]}}},
+                ],
+            },
+            "no_tools": {
+                "messages": [{"body_shape": {"tools": {"count": 0, "names": []}}}],
+            },
+        }
+        self.assertEqual(oc.summarize_builtin_tools(scenarios), ["Agent", "Bash", "Read", "Write"])
+
+    def test_builtin_tool_version_diff_and_manifest_entry(self):
+        prev_prof = {
+            "canonical_tls": {"ja4": "j1", "ja3_hash": "h1", "alpn_offered": ["http/1.1"]},
+            "builtin_tool_names": ["Agent", "Bash", "Edit", "Read", "TaskOutput", "Write"],
+            "scenarios": {
+                "cli_oauth_sonnet_stream": {
+                    "returncode": 0,
+                    "messages_count": 1,
+                    "messages": [{
+                        "http": {
+                            "header_order": ["User-Agent", "X-Stainless-OS"],
+                            "request_headers": [["User-Agent", "claude-cli/2.1.258"], ["X-Stainless-OS", "MacOS"]],
+                        },
+                        "body_shape": {
+                            "anthropic_beta_ordered": ["a"],
+                            "top_level_key_order": ["model", "tools"],
+                            "tools": {"names": ["Agent", "Bash", "Edit", "Read", "TaskOutput", "Write"]},
+                        },
+                    }],
+                },
+            },
+        }
+        cur_darwin = {
+            "canonical_tls": {"ja4": "j1", "ja3_hash": "h1", "alpn_offered": ["http/1.1"]},
+            "builtin_tool_names": ["Agent", "Bash", "Edit", "Read", "ToolSearch", "Write"],
+            "scenarios": {
+                "cli_oauth_sonnet_stream": {
+                    "returncode": 0,
+                    "messages_count": 1,
+                    "messages": [{
+                        "http": {
+                            "header_order": ["User-Agent", "X-Stainless-OS"],
+                            "request_headers": [["User-Agent", "claude-cli/2.1.355"], ["X-Stainless-OS", "MacOS"]],
+                        },
+                        "body_shape": {
+                            "anthropic_beta_ordered": ["a"],
+                            "top_level_key_order": ["model", "tools"],
+                            "tools": {"names": ["Agent", "Bash", "Edit", "Read", "ToolSearch", "Write"]},
+                        },
+                    }],
+                },
+            },
+        }
+        cur_win = {
+            "canonical_tls": {"ja4": "j1", "ja3_hash": "h1", "alpn_offered": ["http/1.1"]},
+            "scenarios": {
+                "cli_oauth_sonnet_stream": {
+                    "returncode": 0,
+                    "messages_count": 1,
+                    "messages": [{
+                        "http": {
+                            "header_order": ["User-Agent", "X-Stainless-OS"],
+                            "request_headers": [["User-Agent", "claude-cli/2.1.355"], ["X-Stainless-OS", "Windows"]],
+                        },
+                        "body_shape": {
+                            "anthropic_beta_ordered": ["a"],
+                            "top_level_key_order": ["model", "tools"],
+                            "tools": {
+                                "names": [
+                                    "Agent", "Bash", "Edit", "Glob", "Grep",
+                                    "Read", "ToolSearch", "Write", "mcp__test__skip",
+                                ],
+                            },
+                        },
+                    }],
+                },
+            },
+        }
+
+        vdiff = cp.build_version_diff_markdown("2.1.258", "2.1.355", prev_prof, cur_darwin, "darwin-arm64")
+        self.assertIn("`tools_removed`: `['TaskOutput']`", vdiff)
+        self.assertIn("`tools_added`: `['ToolSearch']`", vdiff)
+
+        same_diff = cp.build_version_diff_markdown("2.1.355", "2.1.356", cur_darwin, cur_darwin, "darwin-arm64")
+        self.assertIn("Built-in `tools` unchanged", same_diff)
+
+        entry = cp.extract_version_manifest_entry(
+            "claude-code-cli", "2.1.355", {"darwin-arm64": cur_darwin, "win32-x64": cur_win}
+        )
+        self.assertEqual(
+            entry["builtin_tool_names"],
+            ["Agent", "Bash", "Edit", "Glob", "Grep", "Read", "ToolSearch", "Write"],
+        )
+
+        xplat = cp.build_cross_platform_markdown("2.1.355", {"darwin-arm64": cur_darwin, "win32-x64": cur_win})
+        self.assertIn("Built-in `tools` differs on `win32-x64`", xplat)
+        self.assertIn("['Glob', 'Grep']", xplat)
+
+    def test_breaking_detection_removed_builtin_tools(self):
+        base = {
+            "metadata_user_id_format": "json_string",
+            "metadata_user_id_keys": ["device_id", "account_uuid", "session_id"],
+            "billing_header": {"param_order": ["cc_version", "cc_entrypoint", "cch"], "has_cch": True, "cch_len": 5},
+            "header_order": ["Accept", "Authorization", "User-Agent"],
+            "top_level_key_order": ["model", "messages", "system", "tools", "stream"],
+            "builtin_tool_names": ["Agent", "Bash", "Edit", "Read", "TaskOutput", "Write"],
+        }
+        v_added_only = {
+            **base,
+            "builtin_tool_names": ["Agent", "Bash", "Edit", "Read", "TaskOutput", "ToolSearch", "Write"],
+        }
+        v_removed_task_output = {
+            **base,
+            "builtin_tool_names": ["Agent", "Bash", "Edit", "Read", "ScheduleWakeup", "ToolSearch", "Write"],
+        }
+
+        # Adding tools alone does not trigger any breaking boundary or candidate
+        r_add = cp.detect_version_boundaries({"2.1.117": base, "2.1.258": v_added_only})
+        self.assertIsNone(r_add["derived_min_compatible_version"])
+        self.assertEqual(r_add["breaking_boundaries"], [])
+        self.assertEqual(r_add["breaking_candidates"], [])
+
+        # Removing TaskOutput generates a Tier-2 needs_review candidate without raising derived_min
+        r_rem = cp.detect_version_boundaries({
+            "2.1.117": base,
+            "2.1.258": v_added_only,
+            "2.1.355": v_removed_task_output,
+        })
+        self.assertIsNone(r_rem["derived_min_compatible_version"])
+        self.assertEqual(r_rem["breaking_boundaries"], [])
+        self.assertEqual(
+            r_rem["breaking_candidates"],
+            [{
+                "from_version": "2.1.258",
+                "to_version": "2.1.355",
+                "tier": "needs_review",
+                "kind": "builtin_tools_removed",
+                "items": ["TaskOutput"],
+            }],
+        )
 
 
 if __name__ == "__main__":

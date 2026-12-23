@@ -341,6 +341,7 @@ def main() -> None:
             sys.stderr.flush()
 
     canonical_tls = summarize_tls(results)
+    builtin_tool_names = oc.summarize_builtin_tools(results)
     profile = {
         "schema_version": 1,
         "client": client_slug,
@@ -360,6 +361,7 @@ def main() -> None:
             "python": platform.python_version(),
         },
         "canonical_tls": canonical_tls,
+        "builtin_tool_names": builtin_tool_names,
         "scenarios": results,
     }
 

@@ -106,6 +106,60 @@ UUID_RE = re.compile(
     r"^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"
 )
 
+CUSTOM_TOOL_PREFIXES = (
+    "mcp__",
+)
+
+
+def is_builtin_tool_name(name: object) -> bool:
+    """Return True if name is a non-empty built-in tool name (excluding MCP/custom tools)."""
+    if not isinstance(name, str):
+        return False
+    stripped = name.strip()
+    if not stripped:
+        return False
+    low = stripped.lower()
+    return not any(low.startswith(prefix) for prefix in CUSTOM_TOOL_PREFIXES)
+
+
+def extract_builtin_tool_names(tools: object) -> list[str]:
+    """Extract sorted unique built-in tool names from a /v1/messages tools array."""
+    if not isinstance(tools, list):
+        return []
+    found: set[str] = set()
+    for t in tools:
+        if not isinstance(t, dict):
+            continue
+        name = t.get("name")
+        if is_builtin_tool_name(name):
+            found.add(name.strip())
+    return sorted(found)
+
+
+def summarize_builtin_tools(scenarios_out: object) -> list[str]:
+    """Collect sorted unique built-in tool names across all /v1/messages records in scenarios."""
+    if not isinstance(scenarios_out, dict):
+        return []
+    found: set[str] = set()
+    for sc in scenarios_out.values():
+        if not isinstance(sc, dict):
+            continue
+        for msg in sc.get("messages") or []:
+            if not isinstance(msg, dict):
+                continue
+            tools_info = (msg.get("body_shape") or {}).get("tools")
+            if not isinstance(tools_info, dict):
+                continue
+            raw_names = tools_info.get("builtin_tool_names")
+            if not isinstance(raw_names, list):
+                raw_names = tools_info.get("names")
+            if not isinstance(raw_names, list):
+                continue
+            for name in raw_names:
+                if is_builtin_tool_name(name):
+                    found.add(name.strip())
+    return sorted(found)
+
 
 def _ungrease(xs: list[int]) -> list[int]:
     return [x for x in xs if x not in GREASE]
@@ -673,8 +727,9 @@ def extract_body_shape(body_bytes: bytes, headers: list[tuple[str, str]]) -> dic
         cached_count = 0
         for t in tools:
             if isinstance(t, dict):
-                if t.get("name"):
-                    names.append(t["name"])
+                t_name = t.get("name")
+                if isinstance(t_name, str) and t_name.strip():
+                    names.append(t_name)
                 if t.get("type"):
                     types.add(t["type"])
                 if t.get("defer_loading"):
@@ -686,7 +741,8 @@ def extract_body_shape(body_bytes: bytes, headers: list[tuple[str, str]]) -> dic
             "types": sorted(types),
             "deferred_count": deferred_count,
             "cache_control_count": cached_count,
-            "names": names[:30],
+            "names": names,
+            "builtin_tool_names": extract_builtin_tool_names(tools),
         }
 
     if "tool_choice" in obj:

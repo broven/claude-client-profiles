@@ -121,6 +121,22 @@
             "diagnostics",
             "stream"
           ],
+          "builtin_tool_names": [
+            "Agent",
+            "Bash",
+            "DeferredToolPlaceholder",
+            "Edit",
+            "Glob",
+            "Grep",
+            "ListAgents",
+            "Read",
+            "ReportFindings",
+            "ScheduleWakeup",
+            "Skill",
+            "ToolSearch",
+            "Workflow",
+            "Write"
+          ],
           "platforms": {
             "linux-x64": {
               "ja4": "t13d1713h1_5b57614c22b0_cede769a2fb3",
@@ -261,6 +277,22 @@
             "output_config",
             "diagnostics",
             "stream"
+          ],
+          "builtin_tool_names": [
+            "Agent",
+            "Bash",
+            "DeferredToolPlaceholder",
+            "Edit",
+            "Glob",
+            "Grep",
+            "ListAgents",
+            "Read",
+            "ReportFindings",
+            "ScheduleWakeup",
+            "Skill",
+            "ToolSearch",
+            "Workflow",
+            "Write"
           ],
           "platforms": {
             "darwin-arm64": {
@@ -409,6 +441,23 @@
             "output_config",
             "diagnostics",
             "stream"
+          ],
+          "builtin_tool_names": [
+            "Agent",
+            "Bash",
+            "DeferredToolPlaceholder",
+            "Edit",
+            "Glob",
+            "Grep",
+            "ListAgents",
+            "Read",
+            "ReportFindings",
+            "ScheduleWakeup",
+            "Skill",
+            "ToolSearch",
+            "Workflow",
+            "Write",
+            "web_search"
           ],
           "platforms": {
             "darwin-arm64": {
@@ -560,6 +609,24 @@
             "output_config",
             "diagnostics",
             "stream"
+          ],
+          "builtin_tool_names": [
+            "Agent",
+            "Bash",
+            "DeferredToolPlaceholder",
+            "Edit",
+            "Glob",
+            "Grep",
+            "ListAgents",
+            "MarkChapter",
+            "Monitor",
+            "Read",
+            "ReportFindings",
+            "ScheduleWakeup",
+            "Skill",
+            "ToolSearch",
+            "Workflow",
+            "Write"
           ],
           "platforms": {
             "darwin-arm64": {
