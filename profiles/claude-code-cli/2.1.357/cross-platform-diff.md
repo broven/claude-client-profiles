@@ -48,6 +48,7 @@ Platforms captured: `darwin-arm64`, `linux-x64`, `win32-x64`
 | --- | --- | --- | --- |
 | `cli_apikey_firstparty` | 1 msgs (rc=0) | 1 msgs (rc=0) | 1 msgs (rc=0) |
 | `cli_interactive_all_tools` | 1 msgs (rc=-9) | 1 msgs (rc=143) | 1 msgs (rc=0) |
+| `cli_interactive_custom_base_url` | missing | 1 msgs (rc=143) | missing |
 | `cli_interactive_sonnet_stream` | 1 msgs (rc=-9) | 1 msgs (rc=143) | 1 msgs (rc=0) |
 | `cli_oauth_1h_cache_thinking_disabled` | 1 msgs (rc=0) | 1 msgs (rc=0) | 1 msgs (rc=0) |
 | `cli_oauth_all_tools` | 1 msgs (rc=0) | 1 msgs (rc=0) | 1 msgs (rc=0) |

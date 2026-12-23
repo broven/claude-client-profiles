@@ -2494,6 +2494,721 @@
       ],
       "pty_mode": "posix_pty"
     },
+    "cli_interactive_custom_base_url": {
+      "scenario": "cli_interactive_custom_base_url",
+      "args": [
+        "--model",
+        "claude-sonnet-4-6",
+        "Say OK"
+      ],
+      "use_proxy": false,
+      "use_base_url": true,
+      "returncode": 143,
+      "timed_out": false,
+      "messages_count": 1,
+      "messages": [
+        {
+          "connect_target": null,
+          "captured": {
+            "tls": true,
+            "tls_handshake_ok": true,
+            "http": true
+          },
+          "tls": {
+            "record_length": 1488,
+            "legacy_version": 771,
+            "cipher_suites_raw": [
+              4865,
+              4866,
+              4867,
+              49195,
+              49199,
+              49196,
+              49200,
+              52393,
+              52392,
+              49161,
+              49171,
+              49162,
+              49172,
+              156,
+              157,
+              47,
+              53
+            ],
+            "cipher_suites": [
+              4865,
+              4866,
+              4867,
+              49195,
+              49199,
+              49196,
+              49200,
+              52393,
+              52392,
+              49161,
+              49171,
+              49162,
+              49172,
+              156,
+              157,
+              47,
+              53
+            ],
+            "compression_methods": [
+              0
+            ],
+            "extensions_raw": [
+              23,
+              65281,
+              10,
+              11,
+              35,
+              16,
+              5,
+              13,
+              18,
+              51,
+              45,
+              43
+            ],
+            "extensions": [
+              23,
+              65281,
+              10,
+              11,
+              35,
+              16,
+              5,
+              13,
+              18,
+              51,
+              45,
+              43
+            ],
+            "extension_names": [
+              "extended_master_secret",
+              "renegotiation_info",
+              "supported_groups",
+              "ec_point_formats",
+              "session_ticket",
+              "alpn",
+              "status_request",
+              "signature_algorithms",
+              "signed_certificate_timestamp",
+              "key_share",
+              "psk_key_exchange_modes",
+              "supported_versions"
+            ],
+            "curves": [
+              4588,
+              29,
+              23,
+              24
+            ],
+            "curve_names": [
+              "X25519MLKEM768",
+              "x25519",
+              "secp256r1",
+              "secp384r1"
+            ],
+            "key_share_groups": [
+              4588,
+              29
+            ],
+            "key_share_details": [
+              {
+                "group": 4588,
+                "name": "X25519MLKEM768",
+                "key_exchange_len": 1216
+              },
+              {
+                "group": 29,
+                "name": "x25519",
+                "key_exchange_len": 32
+              }
+            ],
+            "point_formats": [
+              0
+            ],
+            "signature_algorithms": [
+              2309,
+              2310,
+              2308,
+              1027,
+              2052,
+              1025,
+              1283,
+              2053,
+              1281,
+              2054,
+              1537,
+              2055,
+              1539,
+              513
+            ],
+            "signature_algorithms_hex": [
+              "0x0905",
+              "0x0906",
+              "0x0904",
+              "0x0403",
+              "0x0804",
+              "0x0401",
+              "0x0503",
+              "0x0805",
+              "0x0501",
+              "0x0806",
+              "0x0601",
+              "0x0807",
+              "0x0603",
+              "0x0201"
+            ],
+            "signature_algorithm_names": [
+              "mldsa65",
+              "mldsa87",
+              "mldsa44",
+              "ecdsa_secp256r1_sha256",
+              "rsa_pss_rsae_sha256",
+              "rsa_pkcs1_sha256",
+              "ecdsa_secp384r1_sha384",
+              "rsa_pss_rsae_sha384",
+              "rsa_pkcs1_sha384",
+              "rsa_pss_rsae_sha512",
+              "rsa_pkcs1_sha512",
+              "ed25519",
+              "ecdsa_secp521r1_sha512",
+              "rsa_pkcs1_sha1"
+            ],
+            "supported_versions": [
+              772,
+              771
+            ],
+            "psk_modes": [
+              1
+            ],
+            "alpn_offered": [
+              "http/1.1"
+            ],
+            "sni": null,
+            "padding_len": null,
+            "has_pre_shared_key": false,
+            "grease_present": false,
+            "tls_version": "1.3",
+            "ja3": "771,4865-4866-4867-49195-49199-49196-49200-52393-52392-49161-49171-49162-49172-156-157-47-53,23-65281-10-11-35-16-5-13-18-51-45-43,4588-29-23-24,0",
+            "ja3_hash": "5260242a2eb12c71995767c24569bff5",
+            "ja4": "t13i1712h1_5b57614c22b0_cede769a2fb3",
+            "ja4_r": "t13i1712h1_002f,0035,009c,009d,1301,1302,1303,c009,c00a,c013,c014,c02b,c02c,c02f,c030,cca8,cca9_0005,000a,000b,000d,0012,0017,0023,002b,002d,0033,ff01_0905,0906,0904,0403,0804,0401,0503,0805,0501,0806,0601,0807,0603,0201",
+            "alpn_negotiated": "http/1.1"
+          },
+          "http": {
+            "method": "POST",
+            "path": "/v1/messages?beta=true",
+            "http_version": "HTTP/1.1",
+            "header_order": [
+              "Accept",
+              "Authorization",
+              "Content-Type",
+              "User-Agent",
+              "X-Claude-Code-Session-Id",
+              "X-Stainless-Arch",
+              "X-Stainless-Lang",
+              "X-Stainless-OS",
+              "X-Stainless-Package-Version",
+              "X-Stainless-Retry-Count",
+              "X-Stainless-Runtime",
+              "X-Stainless-Runtime-Version",
+              "X-Stainless-Timeout",
+              "anthropic-beta",
+              "anthropic-dangerous-direct-browser-access",
+              "anthropic-version",
+              "x-app",
+              "Connection",
+              "Host",
+              "Accept-Encoding",
+              "Content-Length"
+            ],
+            "request_headers": [
+              [
+                "Accept",
+                "application/json"
+              ],
+              [
+                "Authorization",
+                "Bearer <redacted:sk-ant-oat01>"
+              ],
+              [
+                "Content-Type",
+                "application/json"
+              ],
+              [
+                "User-Agent",
+                "claude-cli/2.1.357 (external, cli)"
+              ],
+              [
+                "X-Claude-Code-Session-Id",
+                "<uuid>"
+              ],
+              [
+                "X-Stainless-Arch",
+                "x64"
+              ],
+              [
+                "X-Stainless-Lang",
+                "js"
+              ],
+              [
+                "X-Stainless-OS",
+                "Linux"
+              ],
+              [
+                "X-Stainless-Package-Version",
+                "0.128.0"
+              ],
+              [
+                "X-Stainless-Retry-Count",
+                "0"
+              ],
+              [
+                "X-Stainless-Runtime",
+                "node"
+              ],
+              [
+                "X-Stainless-Runtime-Version",
+                "v26.12.1"
+              ],
+              [
+                "X-Stainless-Timeout",
+                "600"
+              ],
+              [
+                "anthropic-beta",
+                "claude-code-20250219,oauth-2025-04-20,interleaved-thinking-2025-05-14,context-management-2025-06-27,thinking-token-count-2026-05-13,advanced-tool-use-2025-11-20,effort-2025-11-24,dangerous-tool-use-2026-09-03,thinking-display-updates-2026-08-18,afk-mode-2026-01-31,extended-cache-ttl-2025-04-11"
+              ],
+              [
+                "anthropic-dangerous-direct-browser-access",
+                "true"
+              ],
+              [
+                "anthropic-version",
+                "2023-06-01"
+              ],
+              [
+                "x-app",
+                "cli"
+              ],
+              [
+                "Connection",
+                "keep-alive"
+              ],
+              [
+                "Host",
+                "127.0.0.1:<port>"
+              ],
+              [
+                "Accept-Encoding",
+                "gzip, deflate, br, zstd"
+              ],
+              [
+                "Content-Length",
+                "<int>"
+              ]
+            ]
+          },
+          "body_shape": {
+            "is_json": true,
+            "top_level_key_order": [
+              "model",
+              "messages",
+              "system",
+              "tools",
+              "metadata",
+              "max_tokens",
+              "thinking",
+              "context_management",
+              "safeguards",
+              "output_config",
+              "stream"
+            ],
+            "anthropic_beta_ordered": [
+              "claude-code-20250219",
+              "oauth-2025-04-20",
+              "interleaved-thinking-2025-05-14",
+              "context-management-2025-06-27",
+              "thinking-token-count-2026-05-13",
+              "advanced-tool-use-2025-11-20",
+              "effort-2025-11-24",
+              "dangerous-tool-use-2026-09-03",
+              "thinking-display-updates-2026-08-18",
+              "afk-mode-2026-01-31",
+              "extended-cache-ttl-2025-04-11"
+            ],
+            "model": "claude-sonnet-4-6",
+            "max_tokens": 32000,
+            "stream": true,
+            "system": {
+              "type": "array",
+              "block_count": 3,
+              "blocks": [
+                {
+                  "type": "text",
+                  "keys": [
+                    "type",
+                    "text"
+                  ],
+                  "cache_control": null,
+                  "is_billing_header": true,
+                  "billing_header": {
+                    "param_order": [
+                      "cc_version",
+                      "cc_entrypoint"
+                    ],
+                    "cc_version_shape": "2.1.357.<fp>",
+                    "cc_entrypoint": "cli",
+                    "has_cch": false,
+                    "cch_len": null,
+                    "extra_keys": []
+                  }
+                },
+                {
+                  "type": "text",
+                  "keys": [
+                    "type",
+                    "text",
+                    "cache_control"
+                  ],
+                  "cache_control": {
+                    "type": "ephemeral",
+                    "ttl": "1h"
+                  },
+                  "is_billing_header": false,
+                  "text_prefix": "You are Claude Code, Anthropic's official CLI for Claude."
+                },
+                {
+                  "type": "text",
+                  "keys": [
+                    "type",
+                    "text",
+                    "cache_control"
+                  ],
+                  "cache_control": {
+                    "type": "ephemeral",
+                    "ttl": "1h"
+                  },
+                  "is_billing_header": false,
+                  "text_prefix": "\\nYou are an agent working with the user toward their goals, using your own judgm"
+                }
+              ]
+            },
+            "metadata": {
+              "keys": [
+                "user_id"
+              ],
+              "user_id_format": "json_string",
+              "user_id_key_order": [
+                "device_id",
+                "account_uuid",
+                "session_id",
+                "cc_entrypoint"
+              ],
+              "user_id_summary": {
+                "device_id": "<str:len=64>",
+                "account_uuid": "<str:len=36>",
+                "session_id": "<str:len=36>",
+                "cc_entrypoint": "cli"
+              }
+            },
+            "thinking": {
+              "type": "adaptive",
+              "display": "updates"
+            },
+            "output_config": {
+              "effort": "high"
+            },
+            "context_management": {
+              "keys": [
+                "edits"
+              ],
+              "edit_types": [
+                "clear_thinking_20251015"
+              ]
+            },
+            "tools": {
+              "count": 13,
+              "types": [],
+              "deferred_count": 1,
+              "cache_control_count": 0,
+              "names": [
+                "Agent",
+                "AskUserQuestion",
+                "Bash",
+                "Edit",
+                "ListAgents",
+                "Read",
+                "ReportFindings",
+                "ScheduleWakeup",
+                "Skill",
+                "ToolSearch",
+                "Workflow",
+                "DeferredToolPlaceholder",
+                "Write"
+              ],
+              "builtin_tool_names": [
+                "Agent",
+                "AskUserQuestion",
+                "Bash",
+                "DeferredToolPlaceholder",
+                "Edit",
+                "ListAgents",
+                "Read",
+                "ReportFindings",
+                "ScheduleWakeup",
+                "Skill",
+                "ToolSearch",
+                "Workflow",
+                "Write"
+              ],
+              "deferred_tool_names": [
+                "CronCreate",
+                "CronDelete",
+                "CronList",
+                "EnterPlanMode",
+                "EnterWorktree",
+                "ExitPlanMode",
+                "ExitWorktree"
+              ],
+              "builtin_tool_schemas": {
+                "Agent": {
+                  "top_keys": [
+                    "description",
+                    "input_schema",
+                    "name"
+                  ],
+                  "input_properties": [
+                    "description",
+                    "effort",
+                    "isolation",
+                    "model",
+                    "prompt",
+                    "subagent_type"
+                  ],
+                  "required": [
+                    "description",
+                    "prompt"
+                  ]
+                },
+                "AskUserQuestion": {
+                  "top_keys": [
+                    "description",
+                    "input_schema",
+                    "name"
+                  ],
+                  "input_properties": [
+                    "annotations",
+                    "answers",
+                    "metadata",
+                    "questions"
+                  ],
+                  "required": [
+                    "questions"
+                  ]
+                },
+                "Bash": {
+                  "top_keys": [
+                    "description",
+                    "input_schema",
+                    "name"
+                  ],
+                  "input_properties": [
+                    "command",
+                    "dangerouslyDisableSandbox",
+                    "description",
+                    "run_in_background",
+                    "timeout"
+                  ],
+                  "required": [
+                    "command"
+                  ]
+                },
+                "DeferredToolPlaceholder": {
+                  "top_keys": [
+                    "defer_loading",
+                    "description",
+                    "input_schema",
+                    "name"
+                  ],
+                  "input_properties": [],
+                  "required": []
+                },
+                "Edit": {
+                  "top_keys": [
+                    "description",
+                    "input_schema",
+                    "name"
+                  ],
+                  "input_properties": [
+                    "file_path",
+                    "new_string",
+                    "old_string",
+                    "replace_all"
+                  ],
+                  "required": [
+                    "file_path",
+                    "new_string",
+                    "old_string"
+                  ]
+                },
+                "ListAgents": {
+                  "top_keys": [
+                    "description",
+                    "input_schema",
+                    "name"
+                  ],
+                  "input_properties": [
+                    "channel",
+                    "cursor",
+                    "q"
+                  ],
+                  "required": []
+                },
+                "Read": {
+                  "top_keys": [
+                    "description",
+                    "input_schema",
+                    "name"
+                  ],
+                  "input_properties": [
+                    "allow_large",
+                    "file_path",
+                    "limit",
+                    "offset",
+                    "pages"
+                  ],
+                  "required": [
+                    "file_path"
+                  ]
+                },
+                "ReportFindings": {
+                  "top_keys": [
+                    "description",
+                    "input_schema",
+                    "name"
+                  ],
+                  "input_properties": [
+                    "findings",
+                    "level"
+                  ],
+                  "required": [
+                    "findings"
+                  ]
+                },
+                "ScheduleWakeup": {
+                  "top_keys": [
+                    "description",
+                    "input_schema",
+                    "name"
+                  ],
+                  "input_properties": [
+                    "delaySeconds",
+                    "noop",
+                    "prompt",
+                    "reason",
+                    "stop"
+                  ],
+                  "required": []
+                },
+                "Skill": {
+                  "top_keys": [
+                    "description",
+                    "input_schema",
+                    "name"
+                  ],
+                  "input_properties": [
+                    "args",
+                    "skill"
+                  ],
+                  "required": [
+                    "skill"
+                  ]
+                },
+                "ToolSearch": {
+                  "top_keys": [
+                    "description",
+                    "input_schema",
+                    "name"
+                  ],
+                  "input_properties": [
+                    "max_results",
+                    "query"
+                  ],
+                  "required": [
+                    "query"
+                  ]
+                },
+                "Workflow": {
+                  "top_keys": [
+                    "description",
+                    "input_schema",
+                    "name"
+                  ],
+                  "input_properties": [
+                    "args",
+                    "description",
+                    "name",
+                    "resumeFromRunId",
+                    "script",
+                    "scriptPath",
+                    "title"
+                  ],
+                  "required": []
+                },
+                "Write": {
+                  "top_keys": [
+                    "description",
+                    "input_schema",
+                    "name"
+                  ],
+                  "input_properties": [
+                    "content",
+                    "file_path"
+                  ],
+                  "required": [
+                    "content",
+                    "file_path"
+                  ]
+                }
+              }
+            },
+            "messages": {
+              "count": 1,
+              "roles": [
+                "user"
+              ],
+              "content_block_types": [
+                "text",
+                "text",
+                "text",
+                "text",
+                "text",
+                "text",
+                "text",
+                "text",
+                "text",
+                "text",
+                "text"
+              ],
+              "cache_controls": [
+                {
+                  "type": "ephemeral",
+                  "ttl": "1h"
+                }
+              ]
+            }
+          }
+        }
+      ],
+      "other_endpoints_seen": [],
+      "pty_mode": "posix_pty"
+    },
     "cli_oauth_sonnet_stream": {
       "scenario": "cli_oauth_sonnet_stream",
       "args": [
