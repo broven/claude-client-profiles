@@ -92,6 +92,15 @@ KNOWN_SAFE_HEADERS = {
     "x-stainless-timeout",
 }
 
+DYNAMIC_HEADER_KEYS = {
+    "authorization", "x-api-key", "cookie", "content-length", "host", "user-agent",
+    "x-stainless-os", "x-stainless-arch", "x-stainless-package-version",
+    "x-stainless-runtime-version", "x-stainless-runtime", "x-stainless-lang",
+    "x-stainless-retry-count", "x-stainless-timeout", "anthropic-beta",
+    "anthropic-client-version", "x-claude-code-session-id", "x-claude-code-prompt-id",
+    "x-client-request-id", "x-claude-code-agent-id", "x-claude-code-prev-tool-durations",
+}
+
 KNOWN_OPTIONAL_BODY_KEYS = {
     "context_management",
     "diagnostics",
@@ -177,6 +186,165 @@ def extract_profile_builtin_tools(profile: dict) -> list[str]:
     if isinstance(top, list):
         return sorted({name.strip() for name in top if oc.is_builtin_tool_name(name)})
     return oc.summarize_builtin_tools(profile.get("scenarios") or {})
+
+
+def _profile_messages(profile: dict):
+    scenarios = profile.get("scenarios") or {}
+    for scenario in sorted(scenarios):
+        entry = scenarios[scenario]
+        if not isinstance(entry, dict):
+            continue
+        for msg in entry.get("messages") or []:
+            if isinstance(msg, dict):
+                yield msg
+
+
+def extract_profile_deferred_tools(profile: dict) -> list[str]:
+    top = profile.get("deferred_tool_names")
+    if isinstance(top, list):
+        return sorted({name.strip() for name in top if oc.is_builtin_tool_name(name)})
+    found = set()
+    for msg in _profile_messages(profile):
+        tools = (msg.get("body_shape") or {}).get("tools") or {}
+        names = tools.get("deferred_tool_names")
+        if isinstance(names, list):
+            found.update(name.strip() for name in names if oc.is_builtin_tool_name(name))
+    return sorted(found)
+
+
+def _merge_tool_schemas(sources) -> dict[str, dict]:
+    merged = {}
+    for source in sources:
+        if not isinstance(source, dict):
+            continue
+        valid_schemas = ((name, schema) for name, schema in source.items()
+                         if oc.is_builtin_tool_name(name) and isinstance(schema, dict))
+        for name, schema in sorted(valid_schemas):
+            entry = merged.setdefault(name.strip(), {})
+            for field in ("top_keys", "input_properties", "required"):
+                values = schema.get(field)
+                valid = {v for v in values if isinstance(v, str)} if isinstance(values, list) else set()
+                entry[field] = sorted(set(entry.get(field) or []) | valid)
+            type_value = schema.get("type")
+            if isinstance(type_value, str) and type_value and not entry.get("type"):
+                entry["type"] = type_value
+    return {name: merged[name] for name in sorted(merged)}
+
+
+def extract_profile_tool_schemas(profile: dict) -> dict[str, dict]:
+    top = profile.get("builtin_tool_schemas")
+    if isinstance(top, dict):
+        return _merge_tool_schemas([top])
+    sources = [
+        ((msg.get("body_shape") or {}).get("tools") or {}).get("builtin_tool_schemas")
+        for msg in _profile_messages(profile)
+    ]
+    return _merge_tool_schemas(sources)
+
+
+def extract_static_headers(msg: dict | None) -> dict[str, str]:
+    headers = _headers_map_lower(msg)
+    return {
+        name: value for name, value in sorted(headers.items())
+        if name not in DYNAMIC_HEADER_KEYS and isinstance(value, str)
+        and not (value.startswith("<") and value.endswith(">"))
+    }
+
+
+def extract_system_shape(body_shape: dict) -> dict | None:
+    sys_info = body_shape.get("system")
+    if not isinstance(sys_info, dict):
+        return None
+    if sys_info.get("type") == "string":
+        return {"type": "string", "block_count": 1, "prefix": sys_info.get("prefix")}
+    if sys_info.get("type") != "array":
+        return None
+    blocks = []
+    for blk in sys_info.get("blocks") or []:
+        blk = blk if isinstance(blk, dict) else {}
+        billing = bool(blk.get("is_billing_header"))
+        compact = {
+            "is_billing_header": billing,
+            "keys": list(blk.get("keys") or []),
+            "cache_control": blk.get("cache_control"),
+        }
+        if not billing:
+            compact["text_prefix"] = blk.get("text_prefix")
+        blocks.append(compact)
+    return {"type": "array", "block_count": len(blocks), "blocks": blocks}
+
+
+def extract_nested_body_shapes(body_shape: dict) -> dict:
+    return {
+        "thinking": body_shape.get("thinking"),
+        "output_config": body_shape.get("output_config"),
+        "context_management_edits": list((body_shape.get("context_management") or {}).get("edit_types") or []),
+        "diagnostics_keys": sorted((body_shape.get("diagnostics") or {}).get("keys") or []),
+    }
+
+
+def extract_secondary_scenarios(
+    profile: dict,
+    primary_scenario: str,
+    canonical_headers: list[str],
+    canonical_betas: list[str],
+    canonical_body_keys: list[str],
+) -> dict[str, dict]:
+    out = {}
+    canonical_headers_lower = {h.lower() for h in canonical_headers}
+    for name, scenario in sorted((profile.get("scenarios") or {}).items()):
+        if name == primary_scenario or not isinstance(scenario, dict):
+            continue
+        msgs = scenario.get("messages") or []
+        if not msgs:
+            continue
+        headers, betas, keys = set(), set(), set()
+        diagnostics = {}
+        for msg in msgs:
+            body = msg.get("body_shape") or {}
+            headers.update(h.lower() for h in (msg.get("http") or {}).get("header_order") or [])
+            headers.update(_headers_map_lower(msg))
+            betas.update(body.get("anthropic_beta_ordered") or [])
+            keys.update(body.get("top_level_key_order") or [])
+            field_types = (body.get("diagnostics") or {}).get("field_types") or {}
+            diagnostics.update({k: v for k, v in field_types.items() if v != "NoneType"})
+        signals = {
+            "extra_headers": sorted(headers - canonical_headers_lower),
+            "extra_betas": sorted(betas - set(canonical_betas)),
+            "extra_body_keys": sorted(keys - set(canonical_body_keys)),
+            "diagnostics_non_null_types": dict(sorted(diagnostics.items())),
+        }
+        # Keep every captured scenario (even as {}) so 0 <-> N signal transitions are detectable
+        # without confusing an uncaptured scenario with a captured scenario that has no extras.
+        out[name] = {k: v for k, v in signals.items() if v}
+    return out
+
+
+def extract_other_endpoints(profiles: dict[str, dict]) -> list[str]:
+    found = set()
+    for profile in profiles.values():
+        sources = [profile] + list((profile.get("scenarios") or {}).values())
+        for source in sources:
+            if isinstance(source, dict):
+                found.update(path for path in source.get("other_endpoints_seen") or []
+                             if isinstance(path, str) and path.strip())
+    return sorted(found)
+
+
+def diff_tool_schemas(prev_schemas: dict | None, cur_schemas: dict | None) -> dict:
+    prev = prev_schemas if isinstance(prev_schemas, dict) else {}
+    cur = cur_schemas if isinstance(cur_schemas, dict) else {}
+    diff = {f"{label}_{direction}": []
+            for label in ("params", "top_keys", "required") for direction in ("added", "removed")}
+    for name in sorted(prev.keys() & cur.keys()):
+        if not isinstance(prev[name], dict) or not isinstance(cur[name], dict):
+            continue
+        for field, label in (("input_properties", "params"), ("top_keys", "top_keys"), ("required", "required")):
+            p_values = set(prev[name].get(field) or [])
+            c_values = set(cur[name].get(field) or [])
+            diff[f"{label}_added"].extend(f"{name}.{v}" for v in sorted(c_values - p_values))
+            diff[f"{label}_removed"].extend(f"{name}.{v}" for v in sorted(p_values - c_values))
+    return {key: sorted(values) for key, values in diff.items()}
 
 
 def diff_builtin_tools(
@@ -362,6 +530,102 @@ def build_cross_platform_markdown(
     return "\n".join(lines)
 
 
+def _runtime_version_diff(prev_profile: dict, cur_profile: dict, p_headers: dict, c_headers: dict) -> list[str]:
+    runtime = []
+    p_bun, c_bun = (prev_profile.get("binary") or {}).get("bun_version"), (cur_profile.get("binary") or {}).get("bun_version")
+    if p_bun and c_bun and p_bun != c_bun:
+        runtime.append(f"- `bun_version`: `{p_bun}` -> `{c_bun}`")
+    for key, label in (("x-stainless-package-version", "X-Stainless-Package-Version"),
+                       ("x-stainless-runtime-version", "X-Stainless-Runtime-Version")):
+        old, new = p_headers.get(key), c_headers.get(key)
+        if old and new and old != new:
+            runtime.append(f"- `{label}`: `{old}` -> `{new}`")
+    return runtime
+
+
+def _billing_structure(bh: dict | None) -> dict | None:
+    if not isinstance(bh, dict):
+        return None
+    return {k: v for k, v in bh.items() if k != "cc_version_shape"}
+
+
+def _body_version_diff(p_body: dict, c_body: dict) -> list[str]:
+    body = []
+    for field, old, new in (
+        ("billing_header", _billing_structure(_extract_billing_header(p_body)), _billing_structure(_extract_billing_header(c_body))),
+        ("system_shape", extract_system_shape(p_body), extract_system_shape(c_body)),
+    ):
+        if isinstance(old, dict) and isinstance(new, dict) and old != new:
+            body.append(f"- `{field}`: `{old}` -> `{new}`")
+    for item in _changed_fields(extract_nested_body_shapes(p_body), extract_nested_body_shapes(c_body),
+                                ("thinking", "output_config", "context_management_edits", "diagnostics_keys")):
+        body.append(f"- `nested_body_shapes.{item}`")
+    return body
+
+
+def _secondary_version_diff(prev_profile: dict, cur_profile: dict, primary: str,
+                            p_order: list[str], c_order: list[str], p_body: dict, c_body: dict) -> list[str]:
+    p_secondary = extract_secondary_scenarios(prev_profile, primary, p_order,
+                                             p_body.get("anthropic_beta_ordered") or [], p_body.get("top_level_key_order") or [])
+    c_secondary = extract_secondary_scenarios(cur_profile, primary, c_order,
+                                             c_body.get("anthropic_beta_ordered") or [], c_body.get("top_level_key_order") or [])
+    secondary = [f"- `secondary_scenarios.{item}`" for item in _secondary_signal_changes(
+        p_secondary, c_secondary, ("extra_headers", "extra_betas", "extra_body_keys"))]
+    for name in sorted(p_secondary.keys() | c_secondary.keys()):
+        if name not in p_secondary or name not in c_secondary:
+            secondary.append(f"- `secondary_scenarios.{name}`: `{p_secondary.get(name)}` -> `{c_secondary.get(name)}`")
+            continue
+        old = p_secondary[name].get("diagnostics_non_null_types")
+        new = c_secondary[name].get("diagnostics_non_null_types")
+        if old != new:
+            secondary.append(f"- `secondary_scenarios.{name}.diagnostics_non_null_types`: `{old}` -> `{new}`")
+    p_endpoints, c_endpoints = extract_other_endpoints({"previous": prev_profile}), extract_other_endpoints({"current": cur_profile})
+    if p_endpoints != c_endpoints:
+        secondary.append(f"- `other_endpoints_seen`: `{p_endpoints}` -> `{c_endpoints}`")
+    return secondary
+
+
+def _additional_version_diff(
+    prev_profile: dict,
+    cur_profile: dict,
+    primary: str,
+    prev_msg: dict,
+    cur_msg: dict,
+) -> list[str]:
+    p_order = (prev_msg.get("http") or {}).get("header_order") or []
+    c_order = (cur_msg.get("http") or {}).get("header_order") or []
+    p_body, c_body = prev_msg.get("body_shape") or {}, cur_msg.get("body_shape") or {}
+    p_names, c_names = {h.lower() for h in p_order}, {h.lower() for h in c_order}
+    http = []
+    for kind, items in (("headers_added", sorted(c_names - p_names)), ("headers_removed", sorted(p_names - c_names)),
+                        ("static_headers_changed", _static_header_changes(
+                            extract_static_headers(prev_msg), extract_static_headers(cur_msg)))):
+        if items:
+            http.append(f"- `{kind}`: `{items}`")
+    p_deferred = set(extract_profile_deferred_tools(prev_profile))
+    c_deferred = set(extract_profile_deferred_tools(cur_profile))
+    deferred = []
+    for kind, items in (("deferred_tools_removed", sorted(p_deferred - c_deferred - set(extract_profile_builtin_tools(cur_profile)))),
+                        ("deferred_tools_added", sorted(c_deferred - p_deferred))):
+        if items:
+            deferred.append(f"- `{kind}`: `{items}`")
+    schemas = diff_tool_schemas(extract_profile_tool_schemas(prev_profile), extract_profile_tool_schemas(cur_profile))
+    sections = [
+        ("Runtime", _runtime_version_diff(prev_profile, cur_profile, _headers_map_lower(prev_msg), _headers_map_lower(cur_msg))),
+        ("HTTP Header Signals", http),
+        ("Billing, System & Nested Body Shapes", _body_version_diff(p_body, c_body)),
+        ("Deferred Built-in Tools", deferred),
+        ("Built-in Tool Schemas", [f"- `{kind}`: `{items}`" for kind, items in schemas.items() if items]),
+        ("Secondary Scenarios & Other Endpoints", _secondary_version_diff(
+            prev_profile, cur_profile, primary, p_order, c_order, p_body, c_body)),
+    ]
+    lines = []
+    for title, content in sections:
+        if content:
+            lines.extend(["", f"## {title}", "", *content])
+    return lines
+
+
 def build_version_diff_markdown(
     prev_ver: str,
     cur_ver: str,
@@ -426,15 +690,21 @@ def build_version_diff_markdown(
 
     p_tools = extract_profile_builtin_tools(prev_profile)
     c_tools = extract_profile_builtin_tools(cur_profile)
+    c_deferred_set = set(extract_profile_deferred_tools(cur_profile))
     t_diff = diff_builtin_tools(p_tools, c_tools)
-    if t_diff["tools_added"] or t_diff["tools_removed"]:
+    moved_to_deferred = sorted(t for t in t_diff["tools_removed"] if t in c_deferred_set)
+    effective_removed = sorted(t for t in t_diff["tools_removed"] if t not in c_deferred_set)
+    if t_diff["tools_added"] or effective_removed or moved_to_deferred:
         lines.append("- Built-in `tools` changed:")
-        lines.append(f"  - `tools_removed`: `{t_diff['tools_removed']}`")
+        lines.append(f"  - `tools_removed`: `{effective_removed}`")
         lines.append(f"  - `tools_added`: `{t_diff['tools_added']}`")
+        if moved_to_deferred:
+            lines.append(f"  - `tools_moved_to_deferred`: `{moved_to_deferred}`")
         lines.append(f"  - full new set ({len(c_tools)}): `{c_tools}`")
     else:
         lines.append(f"- Built-in `tools` unchanged ({len(c_tools)} tools).")
 
+    lines.extend(_additional_version_diff(prev_profile, cur_profile, primary, pm, cm))
     lines.append("")
     return "\n".join(lines)
 
@@ -532,12 +802,121 @@ def extract_version_manifest_entry(
         "metadata_user_id_keys": md.get("user_id_key_order") or [],
         "top_level_key_order": ref_body.get("top_level_key_order") or [],
         "builtin_tool_names": sorted(version_tools),
+        "static_headers": extract_static_headers(ref_msg),
+        "system_shape": extract_system_shape(ref_body),
+        "nested_body_shapes": extract_nested_body_shapes(ref_body),
+        "deferred_tool_names": sorted({name for pr in profiles.values() for name in extract_profile_deferred_tools(pr)}),
+        "builtin_tool_schemas": _merge_tool_schemas(extract_profile_tool_schemas(profiles[p]) for p in plats),
+        "secondary_scenarios": extract_secondary_scenarios(
+            ref_prof, primary, ref_order, ref_betas, ref_body.get("top_level_key_order") or []),
+        "other_endpoints_seen": extract_other_endpoints(profiles),
         "platforms": plat_entries,
     }
     if inventory:
         entry["desktop_ccd_version"] = ref_prof.get("ccd_version") or inventory.get("primary_ccd_version")
         entry["desktop_runtime"] = inventory.get("runtime")
     return entry
+
+
+def _changed_fields(prev: dict, cur: dict, fields) -> list[str]:
+    return [f"{field}: {prev.get(field)} -> {cur.get(field)}"
+            for field in fields if prev.get(field) != cur.get(field)]
+
+
+def _static_header_changes(prev: dict, cur: dict) -> list[str]:
+    return _changed_fields(prev, cur, sorted(prev.keys() & cur.keys()))
+
+
+def _system_shape_changes(prev: dict, cur: dict) -> list[str]:
+    changes = _changed_fields(prev, cur, ("type", "block_count"))
+    if prev.get("prefix") != cur.get("prefix"):
+        changes.append(f"identity_prefix: {prev.get('prefix')} -> {cur.get('prefix')}")
+    p_blocks, c_blocks = prev.get("blocks") or [], cur.get("blocks") or []
+    for i in range(max(len(p_blocks), len(c_blocks))):
+        p_block = p_blocks[i] if i < len(p_blocks) else {}
+        c_block = c_blocks[i] if i < len(c_blocks) else {}
+        for item in _changed_fields(p_block, c_block, ("is_billing_header", "keys", "cache_control", "text_prefix")):
+            changes.append(f"block[{i}].{item}")
+    return changes
+
+
+def _secondary_signal_changes(prev: dict, cur: dict, fields) -> list[str]:
+    changes = []
+    for name in sorted(prev.keys() & cur.keys()):
+        if not isinstance(prev[name], dict) or not isinstance(cur[name], dict):
+            continue
+        for field in fields:
+            p_values, c_values = set(prev[name].get(field) or []), set(cur[name].get(field) or [])
+            for direction, values in (("added", c_values - p_values), ("removed", p_values - c_values)):
+                if values:
+                    changes.append(f"{name}.{field}_{direction}: {sorted(values)}")
+    return changes
+
+
+def _review_signal_changes(prev: dict, cur: dict) -> dict[str, list[str]]:
+    changes = {}
+    p_order, c_order = prev.get("header_order"), cur.get("header_order")
+    if isinstance(p_order, list) and isinstance(c_order, list):
+        changes["headers_removed"] = sorted({h.lower() for h in p_order} - {h.lower() for h in c_order})
+    p_static, c_static = prev.get("static_headers"), cur.get("static_headers")
+    if isinstance(p_static, dict) and isinstance(c_static, dict):
+        changes["static_headers_changed"] = _static_header_changes(p_static, c_static)
+    p_betas, c_betas = prev.get("anthropic_beta_ordered"), cur.get("anthropic_beta_ordered")
+    if isinstance(p_betas, list) and isinstance(c_betas, list) and (p_betas or c_betas):
+        changes["betas_added"] = sorted(set(c_betas) - set(p_betas))
+        changes["betas_removed"] = sorted(set(p_betas) - set(c_betas))
+    p_bh, c_bh = prev.get("billing_header"), cur.get("billing_header")
+    if isinstance(p_bh, dict) and isinstance(c_bh, dict):
+        p_params, c_params = p_bh.get("param_order"), c_bh.get("param_order")
+        if isinstance(p_params, list) and isinstance(c_params, list) and p_params and c_params:
+            changes["billing_header_params_removed"] = sorted(set(p_params) - set(c_params))
+            if set(p_params) == set(c_params) and p_params != c_params:
+                changes["billing_header_param_order_changed"] = [f"{p_params} -> {c_params}"]
+    for field, kind, compare in (
+        ("system_shape", "system_shape_changed", _system_shape_changes),
+        ("nested_body_shapes", "nested_body_shape_changed", lambda p, c: _changed_fields(
+            p, c, ("thinking", "output_config", "context_management_edits", "diagnostics_keys"))),
+        ("secondary_scenarios", "secondary_scenario_signals_changed", lambda p, c: _secondary_signal_changes(
+            p, c, ("extra_headers", "extra_betas"))),
+    ):
+        p_value, c_value = prev.get(field), cur.get(field)
+        if isinstance(p_value, dict) and isinstance(c_value, dict) and p_value != c_value:
+            changes[kind] = compare(p_value, c_value)
+    p_deferred, c_deferred = prev.get("deferred_tool_names"), cur.get("deferred_tool_names")
+    if isinstance(p_deferred, list) and isinstance(c_deferred, list) and p_deferred:
+        upfront = cur.get("builtin_tool_names") or []
+        changes["deferred_tools_removed"] = sorted(set(p_deferred) - set(c_deferred) - set(upfront))
+    p_schemas, c_schemas = prev.get("builtin_tool_schemas"), cur.get("builtin_tool_schemas")
+    if isinstance(p_schemas, dict) and isinstance(c_schemas, dict) and p_schemas and c_schemas:
+        diff = diff_tool_schemas(p_schemas, c_schemas)
+        changes["tool_schema_params_removed"] = sorted(
+            diff["params_removed"] + [f"top_key:{key}" for key in diff["top_keys_removed"]])
+    return {kind: items for kind, items in changes.items() if items}
+
+
+def _runtime_signal_changes(prev: dict, cur: dict) -> dict[str, list[str]]:
+    changes = {}
+    p_tls, c_tls = prev.get("tls") or {}, cur.get("tls") or {}
+    p_ja4, c_ja4 = p_tls.get("canonical_ja4"), c_tls.get("canonical_ja4")
+    if p_ja4 and c_ja4 and p_ja4 != c_ja4:
+        changes["tls_ja4_changed"] = [f"canonical_ja4: {p_ja4} -> {c_ja4}"]
+    p_alpn, c_alpn = p_tls.get("alpn_offered"), c_tls.get("alpn_offered")
+    if isinstance(p_alpn, list) and isinstance(c_alpn, list) and p_alpn and c_alpn and p_alpn != c_alpn:
+        changes["tls_alpn_changed"] = [f"alpn_offered: {p_alpn} -> {c_alpn}"]
+    p_bun, c_bun = prev.get("bun_version"), cur.get("bun_version")
+    if p_bun and c_bun and p_bun != c_bun:
+        changes["bun_version_changed"] = [f"bun_version: {p_bun} -> {c_bun}"]
+    p_sdk, c_sdk = prev.get("software_triple"), cur.get("software_triple")
+    if isinstance(p_sdk, dict) and isinstance(c_sdk, dict):
+        fields = [field for field in ("stainless_package_version", "stainless_runtime_version")
+                  if p_sdk.get(field) and c_sdk.get(field)]
+        changes["stainless_sdk_changed"] = _changed_fields(p_sdk, c_sdk, fields)
+    p_order, c_order = prev.get("header_order"), cur.get("header_order")
+    if isinstance(p_order, list) and isinstance(c_order, list) and p_order and c_order:
+        p_lower, c_lower = [h.lower() for h in p_order], [h.lower() for h in c_order]
+        if set(p_lower) == set(c_lower) and p_lower != c_lower:
+            changes["header_order_reordered"] = [f"{p_order} -> {c_order}"]
+    return {kind: items for kind, items in changes.items() if items}
 
 
 def detect_version_boundaries(versions_map: dict[str, dict]) -> dict:
@@ -556,10 +935,16 @@ def detect_version_boundaries(versions_map: dict[str, dict]) -> dict:
       - Unregistered new top-level JSON body key not in `KNOWN_OPTIONAL_BODY_KEYS`.
       - Removed built-in tool name(s) in `builtin_tool_names` between consecutive
         archived versions.
+      - Removed headers, changed static values/betas, billing parameter removals
+        or reordering, system/nested body shapes, deferred tool removals, schema
+        removals, and secondary scenario header/beta changes.
+    Runtime/TLS changes are informational and never raise the derived minimum.
+    Missing optional signal fields are not evidence of a removal.
     """
     ordered = sorted(versions_map.keys(), key=_semver_key)
     auto_breaking: list[dict] = []
     candidates: list[dict] = []
+    runtime_changes: list[dict] = []
     derived_min: str | None = None
 
     for prev_v, cur_v in zip(ordered, ordered[1:]):
@@ -647,11 +1032,13 @@ def detect_version_boundaries(versions_map: dict[str, dict]) -> dict:
                 "items": new_unknown_keys,
             })
 
-        # Tier 2c: removed built-in tools
+        # Tier 2c: removed built-in tools (excluding tools still available as deferred tools)
         p_tools = prev.get("builtin_tool_names")
         c_tools = cur.get("builtin_tool_names")
         if isinstance(p_tools, list) and isinstance(c_tools, list) and p_tools:
-            t_diff = diff_builtin_tools(p_tools, c_tools)
+            c_deferred = cur.get("deferred_tool_names") or []
+            c_available = list(c_tools) + (c_deferred if isinstance(c_deferred, list) else [])
+            t_diff = diff_builtin_tools(p_tools, c_available)
             if t_diff["tools_removed"]:
                 candidates.append({
                     "from_version": prev_v,
@@ -661,11 +1048,25 @@ def detect_version_boundaries(versions_map: dict[str, dict]) -> dict:
                     "items": t_diff["tools_removed"],
                 })
 
+        for events, tier, signals in (
+            (candidates, "needs_review", _review_signal_changes(prev, cur)),
+            (runtime_changes, "runtime_info", _runtime_signal_changes(prev, cur)),
+        ):
+            for kind, items in signals.items():
+                events.append({
+                    "from_version": prev_v,
+                    "to_version": cur_v,
+                    "tier": tier,
+                    "kind": kind,
+                    "items": items,
+                })
+
     return {
         "derived_min_compatible_version": derived_min,
         "observed_oldest_compatible_version": derived_min or (ordered[0] if ordered else None),
         "breaking_boundaries": auto_breaking,
         "breaking_candidates": candidates,
+        "runtime_changes": runtime_changes,
     }
 
 
@@ -717,6 +1118,7 @@ def build_runtime_manifest(profiles_base_dir: str = "profiles") -> dict:
             "observed_oldest_compatible_version": boundary["observed_oldest_compatible_version"],
             "breaking_boundaries": boundary["breaking_boundaries"],
             "breaking_candidates": boundary["breaking_candidates"],
+            "runtime_changes": boundary["runtime_changes"],
             "versions": versions_map,
         }
 

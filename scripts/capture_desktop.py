@@ -186,6 +186,8 @@ def main() -> None:
 
     canonical_tls = ccli.summarize_tls(results)
     builtin_tool_names = oc.summarize_builtin_tools(results)
+    deferred_tool_names = oc.summarize_deferred_tools(results)
+    builtin_tool_schemas = oc.summarize_builtin_tool_schemas(results)
     profile = {
         "schema_version": 1,
         "client": "claude-desktop",
@@ -210,6 +212,8 @@ def main() -> None:
         },
         "canonical_tls": canonical_tls,
         "builtin_tool_names": builtin_tool_names,
+        "deferred_tool_names": deferred_tool_names,
+        "builtin_tool_schemas": builtin_tool_schemas,
         "scenarios": results,
     }
 

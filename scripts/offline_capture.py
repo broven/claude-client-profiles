@@ -161,6 +161,176 @@ def summarize_builtin_tools(scenarios_out: object) -> list[str]:
     return sorted(found)
 
 
+DEFERRED_TOOL_LINE_RE = re.compile(r"^[A-Za-z][A-Za-z0-9_:-]*$")
+
+
+def _collect_deferred_from_block(text: str, explicit_tag: bool) -> set[str]:
+    found: set[str] = set()
+    lines = text.splitlines()
+    if explicit_tag:
+        for line in lines:
+            s = line.strip()
+            if s and DEFERRED_TOOL_LINE_RE.match(s) and is_builtin_tool_name(s):
+                found.add(s)
+        return found
+    in_section = False
+    for line in lines:
+        s = line.strip()
+        if not in_section:
+            if "deferred tool" in s.lower() and s.endswith(":"):
+                in_section = True
+            continue
+        if not s:
+            if found:
+                break
+            continue
+        if DEFERRED_TOOL_LINE_RE.match(s):
+            if is_builtin_tool_name(s):
+                found.add(s)
+            continue
+        break
+    return found
+
+
+def extract_deferred_tool_names(obj: object) -> list[str]:
+    """Extract deferred built-in tool names announced in request message or system text blocks."""
+    if not isinstance(obj, dict):
+        return []
+    texts: list[str] = []
+    sys_val = obj.get("system")
+    if isinstance(sys_val, str):
+        texts.append(sys_val)
+    elif isinstance(sys_val, list):
+        for block in sys_val:
+            if isinstance(block, dict) and isinstance(block.get("text"), str):
+                texts.append(block["text"])
+    messages = obj.get("messages")
+    if isinstance(messages, list):
+        for msg in messages:
+            if not isinstance(msg, dict):
+                continue
+            content = msg.get("content")
+            if isinstance(content, str):
+                texts.append(content)
+            elif isinstance(content, list):
+                for block in content:
+                    if isinstance(block, dict) and isinstance(block.get("text"), str):
+                        texts.append(block["text"])
+    found: set[str] = set()
+    for text in texts:
+        for m in re.finditer(
+            r"<available-deferred-tools>(.*?)</available-deferred-tools>",
+            text,
+            flags=re.DOTALL,
+        ):
+            found |= _collect_deferred_from_block(m.group(1), explicit_tag=True)
+        for m in re.finditer(r"<system-reminder>(.*?)</system-reminder>", text, flags=re.DOTALL):
+            found |= _collect_deferred_from_block(m.group(1), explicit_tag=False)
+    return sorted(found)
+
+
+def summarize_deferred_tools(scenarios_out: object) -> list[str]:
+    """Collect sorted unique deferred built-in tool names across all scenarios."""
+    if not isinstance(scenarios_out, dict):
+        return []
+    found: set[str] = set()
+    for sc in scenarios_out.values():
+        if not isinstance(sc, dict):
+            continue
+        for msg in sc.get("messages") or []:
+            if not isinstance(msg, dict):
+                continue
+            tools_info = (msg.get("body_shape") or {}).get("tools")
+            if not isinstance(tools_info, dict):
+                continue
+            raw = tools_info.get("deferred_tool_names")
+            if not isinstance(raw, list):
+                continue
+            for name in raw:
+                if is_builtin_tool_name(name):
+                    found.add(name.strip())
+    return sorted(found)
+
+
+def _merge_schema_fields(entry: dict, top_keys: object, input_props: object, required: object, type_val: object) -> None:
+    existing_top = set(entry.get("top_keys") or [])
+    if isinstance(top_keys, list):
+        existing_top |= {k for k in top_keys if isinstance(k, str)}
+    entry["top_keys"] = sorted(existing_top)
+
+    existing_props = set(entry.get("input_properties") or [])
+    if isinstance(input_props, list):
+        existing_props |= {k for k in input_props if isinstance(k, str)}
+    entry["input_properties"] = sorted(existing_props)
+
+    existing_req = set(entry.get("required") or [])
+    if isinstance(required, list):
+        existing_req |= {r for r in required if isinstance(r, str)}
+    entry["required"] = sorted(existing_req)
+
+    if isinstance(type_val, str) and type_val and not entry.get("type"):
+        entry["type"] = type_val
+
+
+def extract_builtin_tool_schemas(tools: object) -> dict[str, dict]:
+    """Extract compact schema summaries for built-in tools from a tools array."""
+    if not isinstance(tools, list):
+        return {}
+    merged: dict[str, dict] = {}
+    for t in tools:
+        if not isinstance(t, dict):
+            continue
+        name = t.get("name")
+        if not is_builtin_tool_name(name):
+            continue
+        key = name.strip()
+        top_keys = sorted(k for k in t.keys() if isinstance(k, str))
+        input_props: list[str] = []
+        required: list[str] = []
+        input_schema = t.get("input_schema")
+        if isinstance(input_schema, dict):
+            props = input_schema.get("properties")
+            if isinstance(props, dict):
+                input_props = sorted(k for k in props.keys() if isinstance(k, str))
+            req = input_schema.get("required")
+            if isinstance(req, list):
+                required = sorted({r for r in req if isinstance(r, str)})
+        entry = merged.setdefault(key, {})
+        _merge_schema_fields(entry, top_keys, input_props, required, t.get("type"))
+    return {k: merged[k] for k in sorted(merged)}
+
+
+def summarize_builtin_tool_schemas(scenarios_out: object) -> dict[str, dict]:
+    """Merge built-in tool schema summaries across all scenarios."""
+    if not isinstance(scenarios_out, dict):
+        return {}
+    merged: dict[str, dict] = {}
+    for sc in scenarios_out.values():
+        if not isinstance(sc, dict):
+            continue
+        for msg in sc.get("messages") or []:
+            if not isinstance(msg, dict):
+                continue
+            tools_info = (msg.get("body_shape") or {}).get("tools")
+            if not isinstance(tools_info, dict):
+                continue
+            schemas = tools_info.get("builtin_tool_schemas")
+            if not isinstance(schemas, dict):
+                continue
+            for name, schema in schemas.items():
+                if not is_builtin_tool_name(name) or not isinstance(schema, dict):
+                    continue
+                entry = merged.setdefault(name.strip(), {})
+                _merge_schema_fields(
+                    entry,
+                    schema.get("top_keys"),
+                    schema.get("input_properties"),
+                    schema.get("required"),
+                    schema.get("type"),
+                )
+    return {k: merged[k] for k in sorted(merged)}
+
+
 def _ungrease(xs: list[int]) -> list[int]:
     return [x for x in xs if x not in GREASE]
 
@@ -743,6 +913,8 @@ def extract_body_shape(body_bytes: bytes, headers: list[tuple[str, str]]) -> dic
             "cache_control_count": cached_count,
             "names": names,
             "builtin_tool_names": extract_builtin_tool_names(tools),
+            "deferred_tool_names": extract_deferred_tool_names(obj),
+            "builtin_tool_schemas": extract_builtin_tool_schemas(tools),
         }
 
     if "tool_choice" in obj:

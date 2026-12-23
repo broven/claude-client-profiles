@@ -126,6 +126,15 @@ def build_scenarios(version: str) -> list[dict]:
             "env": {"CLAUDE_CODE_OAUTH_TOKEN": FAKE_OAUTH_TOKEN, "CLAUDE_CODE_ENTRYPOINT": "cli"},
         },
         {
+            "id": "cli_oauth_all_tools",
+            "args": ["-p", "Say OK", "--model", "claude-sonnet-4-6", "--output-format", "json"],
+            "env": {
+                "CLAUDE_CODE_OAUTH_TOKEN": FAKE_OAUTH_TOKEN,
+                "CLAUDE_CODE_ENTRYPOINT": "cli",
+                "ENABLE_TOOL_SEARCH": "false",
+            },
+        },
+        {
             "id": "cli_oauth_opus_thinking_effort",
             "args": [
                 "-p", "Say OK", "--model", "claude-opus-4-6",
@@ -321,6 +330,8 @@ def main() -> None:
 
     canonical_tls = summarize_tls(results)
     builtin_tool_names = oc.summarize_builtin_tools(results)
+    deferred_tool_names = oc.summarize_deferred_tools(results)
+    builtin_tool_schemas = oc.summarize_builtin_tool_schemas(results)
     profile = {
         "schema_version": 1,
         "client": "claude-code-cli",
@@ -342,6 +353,8 @@ def main() -> None:
         },
         "canonical_tls": canonical_tls,
         "builtin_tool_names": builtin_tool_names,
+        "deferred_tool_names": deferred_tool_names,
+        "builtin_tool_schemas": builtin_tool_schemas,
         "scenarios": results,
     }
 
