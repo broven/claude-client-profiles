@@ -7,6 +7,7 @@
       "observed_oldest_compatible_version": "0.2.202",
       "breaking_boundaries": [],
       "breaking_candidates": [],
+      "runtime_changes": [],
       "versions": {
         "0.2.202": {
           "build_date": null,
@@ -136,6 +137,77 @@
             "ToolSearch",
             "Workflow",
             "Write"
+          ],
+          "static_headers": {
+            "accept": "application/json",
+            "accept-encoding": "gzip, deflate, br, zstd",
+            "anthropic-dangerous-direct-browser-access": "true",
+            "anthropic-version": "2023-06-01",
+            "connection": "keep-alive",
+            "content-type": "application/json",
+            "x-app": "cli",
+            "x-claude-1p-request-class": "main",
+            "x-claude-code-request-class": "main",
+            "x-claude-code-sandy-plover": "[]"
+          },
+          "system_shape": {
+            "type": "array",
+            "block_count": 2,
+            "blocks": [
+              {
+                "is_billing_header": true,
+                "keys": [
+                  "type",
+                  "text"
+                ],
+                "cache_control": null
+              },
+              {
+                "is_billing_header": false,
+                "keys": [
+                  "type",
+                  "text",
+                  "cache_control"
+                ],
+                "cache_control": {
+                  "type": "ephemeral",
+                  "ttl": "1h"
+                },
+                "text_prefix": "You are a Claude agent, built on Anthropic's Claude Agent SDK."
+              }
+            ]
+          },
+          "nested_body_shapes": {
+            "thinking": {
+              "type": "adaptive",
+              "display": "updates"
+            },
+            "output_config": {
+              "effort": "high"
+            },
+            "context_management_edits": [
+              "clear_thinking_20251015"
+            ],
+            "diagnostics_keys": [
+              "previous_message_id"
+            ]
+          },
+          "deferred_tool_names": [],
+          "builtin_tool_schemas": {},
+          "secondary_scenarios": {
+            "sdk_py_query_apikey": {
+              "extra_headers": [
+                "x-api-key"
+              ],
+              "extra_betas": [
+                "cyber-verification-status-2026-10-26"
+              ]
+            },
+            "sdk_py_query_haiku_no_tools": {}
+          },
+          "other_endpoints_seen": [
+            "api.anthropic.com:/api/claude_code/policy_limits",
+            "api.anthropic.com:/api/claude_code/settings"
           ],
           "platforms": {
             "linux-x64": {
@@ -285,6 +357,77 @@
             "Workflow",
             "Write"
           ],
+          "static_headers": {
+            "accept": "application/json",
+            "accept-encoding": "gzip, deflate, br, zstd",
+            "anthropic-dangerous-direct-browser-access": "true",
+            "anthropic-version": "2023-06-01",
+            "connection": "keep-alive",
+            "content-type": "application/json",
+            "x-app": "cli",
+            "x-claude-1p-request-class": "main",
+            "x-claude-code-request-class": "main",
+            "x-claude-code-sandy-plover": "[]"
+          },
+          "system_shape": {
+            "type": "array",
+            "block_count": 2,
+            "blocks": [
+              {
+                "is_billing_header": true,
+                "keys": [
+                  "type",
+                  "text"
+                ],
+                "cache_control": null
+              },
+              {
+                "is_billing_header": false,
+                "keys": [
+                  "type",
+                  "text",
+                  "cache_control"
+                ],
+                "cache_control": {
+                  "type": "ephemeral",
+                  "ttl": "1h"
+                },
+                "text_prefix": "You are a Claude agent, built on Anthropic's Claude Agent SDK."
+              }
+            ]
+          },
+          "nested_body_shapes": {
+            "thinking": {
+              "type": "adaptive",
+              "display": "updates"
+            },
+            "output_config": {
+              "effort": "high"
+            },
+            "context_management_edits": [
+              "clear_thinking_20251015"
+            ],
+            "diagnostics_keys": [
+              "previous_message_id"
+            ]
+          },
+          "deferred_tool_names": [],
+          "builtin_tool_schemas": {},
+          "secondary_scenarios": {
+            "sdk_py_query_apikey": {
+              "extra_headers": [
+                "x-api-key"
+              ],
+              "extra_betas": [
+                "cyber-verification-status-2026-10-26"
+              ]
+            },
+            "sdk_py_query_haiku_no_tools": {}
+          },
+          "other_endpoints_seen": [
+            "api.anthropic.com:/api/claude_code/policy_limits",
+            "api.anthropic.com:/api/claude_code/settings"
+          ],
           "platforms": {
             "linux-x64": {
               "ja4": "t13d1713h1_5b57614c22b0_cede769a2fb3",
@@ -312,6 +455,7 @@
       "observed_oldest_compatible_version": "0.3.355",
       "breaking_boundaries": [],
       "breaking_candidates": [],
+      "runtime_changes": [],
       "versions": {
         "0.3.355": {
           "build_date": null,
@@ -441,6 +585,77 @@
             "ToolSearch",
             "Workflow",
             "Write"
+          ],
+          "static_headers": {
+            "accept": "application/json",
+            "accept-encoding": "gzip, deflate, br, zstd",
+            "anthropic-dangerous-direct-browser-access": "true",
+            "anthropic-version": "2023-06-01",
+            "connection": "keep-alive",
+            "content-type": "application/json",
+            "x-app": "cli",
+            "x-claude-1p-request-class": "main",
+            "x-claude-code-request-class": "main",
+            "x-claude-code-sandy-plover": "[]"
+          },
+          "system_shape": {
+            "type": "array",
+            "block_count": 2,
+            "blocks": [
+              {
+                "is_billing_header": true,
+                "keys": [
+                  "type",
+                  "text"
+                ],
+                "cache_control": null
+              },
+              {
+                "is_billing_header": false,
+                "keys": [
+                  "type",
+                  "text",
+                  "cache_control"
+                ],
+                "cache_control": {
+                  "type": "ephemeral",
+                  "ttl": "1h"
+                },
+                "text_prefix": "You are a Claude agent, built on Anthropic's Claude Agent SDK."
+              }
+            ]
+          },
+          "nested_body_shapes": {
+            "thinking": {
+              "type": "adaptive",
+              "display": "updates"
+            },
+            "output_config": {
+              "effort": "high"
+            },
+            "context_management_edits": [
+              "clear_thinking_20251015"
+            ],
+            "diagnostics_keys": [
+              "previous_message_id"
+            ]
+          },
+          "deferred_tool_names": [],
+          "builtin_tool_schemas": {},
+          "secondary_scenarios": {
+            "sdk_ts_query_apikey": {
+              "extra_headers": [
+                "x-api-key"
+              ],
+              "extra_betas": [
+                "cyber-verification-status-2026-10-26"
+              ]
+            },
+            "sdk_ts_query_haiku_no_tools": {}
+          },
+          "other_endpoints_seen": [
+            "api.anthropic.com:/api/claude_code/policy_limits",
+            "api.anthropic.com:/api/claude_code/settings"
           ],
           "platforms": {
             "darwin-arm64": {
@@ -598,6 +813,77 @@
             "Workflow",
             "Write"
           ],
+          "static_headers": {
+            "accept": "application/json",
+            "accept-encoding": "gzip, deflate, br, zstd",
+            "anthropic-dangerous-direct-browser-access": "true",
+            "anthropic-version": "2023-06-01",
+            "connection": "keep-alive",
+            "content-type": "application/json",
+            "x-app": "cli",
+            "x-claude-1p-request-class": "main",
+            "x-claude-code-request-class": "main",
+            "x-claude-code-sandy-plover": "[]"
+          },
+          "system_shape": {
+            "type": "array",
+            "block_count": 2,
+            "blocks": [
+              {
+                "is_billing_header": true,
+                "keys": [
+                  "type",
+                  "text"
+                ],
+                "cache_control": null
+              },
+              {
+                "is_billing_header": false,
+                "keys": [
+                  "type",
+                  "text",
+                  "cache_control"
+                ],
+                "cache_control": {
+                  "type": "ephemeral",
+                  "ttl": "1h"
+                },
+                "text_prefix": "You are a Claude agent, built on Anthropic's Claude Agent SDK."
+              }
+            ]
+          },
+          "nested_body_shapes": {
+            "thinking": {
+              "type": "adaptive",
+              "display": "updates"
+            },
+            "output_config": {
+              "effort": "high"
+            },
+            "context_management_edits": [
+              "clear_thinking_20251015"
+            ],
+            "diagnostics_keys": [
+              "previous_message_id"
+            ]
+          },
+          "deferred_tool_names": [],
+          "builtin_tool_schemas": {},
+          "secondary_scenarios": {
+            "sdk_ts_query_apikey": {
+              "extra_headers": [
+                "x-api-key"
+              ],
+              "extra_betas": [
+                "cyber-verification-status-2026-10-26"
+              ]
+            },
+            "sdk_ts_query_haiku_no_tools": {}
+          },
+          "other_endpoints_seen": [
+            "api.anthropic.com:/api/claude_code/policy_limits",
+            "api.anthropic.com:/api/claude_code/settings"
+          ],
           "platforms": {
             "linux-x64": {
               "ja4": "t13d1713h1_5b57614c22b0_cede769a2fb3",
@@ -625,6 +911,7 @@
       "observed_oldest_compatible_version": "2.1.355",
       "breaking_boundaries": [],
       "breaking_candidates": [],
+      "runtime_changes": [],
       "versions": {
         "2.1.355": {
           "build_date": "2026-12-22T02:55:04Z",
@@ -754,6 +1041,166 @@
             "Workflow",
             "Write",
             "web_search"
+          ],
+          "static_headers": {
+            "accept": "application/json",
+            "accept-encoding": "gzip, deflate, br, zstd",
+            "anthropic-dangerous-direct-browser-access": "true",
+            "anthropic-version": "2023-06-01",
+            "connection": "keep-alive",
+            "content-type": "application/json",
+            "x-app": "cli",
+            "x-claude-1p-request-class": "main",
+            "x-claude-code-request-class": "main",
+            "x-claude-code-sandy-plover": "[]"
+          },
+          "system_shape": {
+            "type": "array",
+            "block_count": 4,
+            "blocks": [
+              {
+                "is_billing_header": true,
+                "keys": [
+                  "type",
+                  "text"
+                ],
+                "cache_control": null
+              },
+              {
+                "is_billing_header": false,
+                "keys": [
+                  "type",
+                  "text"
+                ],
+                "cache_control": null,
+                "text_prefix": "You are a Claude agent, built on Anthropic's Claude Agent SDK."
+              },
+              {
+                "is_billing_header": false,
+                "keys": [
+                  "type",
+                  "text",
+                  "cache_control"
+                ],
+                "cache_control": {
+                  "type": "ephemeral",
+                  "ttl": "1h",
+                  "scope": "global"
+                },
+                "text_prefix": "\\nYou are an agent working with the user toward their goals, using your own judgm"
+              },
+              {
+                "is_billing_header": false,
+                "keys": [
+                  "type",
+                  "text",
+                  "cache_control"
+                ],
+                "cache_control": {
+                  "type": "ephemeral",
+                  "ttl": "1h"
+                },
+                "text_prefix": "# Text output (does not apply to tool calls)\\nAssume users can't see most tool ca"
+              }
+            ]
+          },
+          "nested_body_shapes": {
+            "thinking": {
+              "type": "adaptive",
+              "display": "omitted"
+            },
+            "output_config": {
+              "effort": "high"
+            },
+            "context_management_edits": [
+              "clear_thinking_20251015"
+            ],
+            "diagnostics_keys": [
+              "previous_message_id"
+            ]
+          },
+          "deferred_tool_names": [],
+          "builtin_tool_schemas": {},
+          "secondary_scenarios": {
+            "cli_apikey_firstparty": {
+              "extra_headers": [
+                "x-api-key"
+              ],
+              "extra_betas": [
+                "cyber-verification-status-2026-10-26"
+              ]
+            },
+            "cli_oauth_1h_cache_thinking_disabled": {
+              "extra_body_keys": [
+                "temperature"
+              ]
+            },
+            "cli_oauth_compact_and_post": {
+              "extra_headers": [
+                "x-cc-compaction-request",
+                "x-cc-context-compacted",
+                "x-claude-code-compaction",
+                "x-claude-code-context-compacted"
+              ],
+              "extra_betas": [
+                "thinking-display-updates-2026-08-18"
+              ],
+              "diagnostics_non_null_types": {
+                "previous_message_id": "str"
+              }
+            },
+            "cli_oauth_context_1m": {
+              "extra_betas": [
+                "context-1m-2025-08-07"
+              ]
+            },
+            "cli_oauth_custom_base_url": {},
+            "cli_oauth_haiku_no_tools": {},
+            "cli_oauth_multimodal_image": {
+              "extra_betas": [
+                "thinking-display-updates-2026-08-18"
+              ]
+            },
+            "cli_oauth_multiturn_tool": {
+              "extra_headers": [
+                "x-claude-code-prev-tool-durations"
+              ],
+              "diagnostics_non_null_types": {
+                "previous_message_id": "str"
+              }
+            },
+            "cli_oauth_opus_thinking_effort": {},
+            "cli_oauth_sdk_stream_json": {
+              "extra_betas": [
+                "thinking-display-updates-2026-08-18"
+              ]
+            },
+            "cli_oauth_subagent_blocking": {
+              "extra_headers": [
+                "x-claude-code-agent-id",
+                "x-claude-code-agent-type",
+                "x-claude-code-prev-tool-durations"
+              ],
+              "diagnostics_non_null_types": {
+                "previous_message_id": "str"
+              }
+            },
+            "cli_oauth_websearch_aux": {
+              "extra_headers": [
+                "x-claude-code-prev-tool-durations"
+              ],
+              "extra_body_keys": [
+                "temperature",
+                "tool_choice"
+              ],
+              "diagnostics_non_null_types": {
+                "previous_message_id": "str"
+              }
+            }
+          },
+          "other_endpoints_seen": [
+            "GET /api/claude_code/policy_limits",
+            "GET /api/claude_code/settings"
           ],
           "platforms": {
             "darwin-arm64": {
@@ -911,6 +1358,166 @@
             "Write",
             "web_search"
           ],
+          "static_headers": {
+            "accept": "application/json",
+            "accept-encoding": "gzip, deflate, br, zstd",
+            "anthropic-dangerous-direct-browser-access": "true",
+            "anthropic-version": "2023-06-01",
+            "connection": "keep-alive",
+            "content-type": "application/json",
+            "x-app": "cli",
+            "x-claude-1p-request-class": "main",
+            "x-claude-code-request-class": "main",
+            "x-claude-code-sandy-plover": "[]"
+          },
+          "system_shape": {
+            "type": "array",
+            "block_count": 4,
+            "blocks": [
+              {
+                "is_billing_header": true,
+                "keys": [
+                  "type",
+                  "text"
+                ],
+                "cache_control": null
+              },
+              {
+                "is_billing_header": false,
+                "keys": [
+                  "type",
+                  "text"
+                ],
+                "cache_control": null,
+                "text_prefix": "You are a Claude agent, built on Anthropic's Claude Agent SDK."
+              },
+              {
+                "is_billing_header": false,
+                "keys": [
+                  "type",
+                  "text",
+                  "cache_control"
+                ],
+                "cache_control": {
+                  "type": "ephemeral",
+                  "ttl": "1h",
+                  "scope": "global"
+                },
+                "text_prefix": "\\nYou are an agent working with the user toward their goals, using your own judgm"
+              },
+              {
+                "is_billing_header": false,
+                "keys": [
+                  "type",
+                  "text",
+                  "cache_control"
+                ],
+                "cache_control": {
+                  "type": "ephemeral",
+                  "ttl": "1h"
+                },
+                "text_prefix": "# Text output (does not apply to tool calls)\\nAssume users can't see most tool ca"
+              }
+            ]
+          },
+          "nested_body_shapes": {
+            "thinking": {
+              "type": "adaptive",
+              "display": "omitted"
+            },
+            "output_config": {
+              "effort": "high"
+            },
+            "context_management_edits": [
+              "clear_thinking_20251015"
+            ],
+            "diagnostics_keys": [
+              "previous_message_id"
+            ]
+          },
+          "deferred_tool_names": [],
+          "builtin_tool_schemas": {},
+          "secondary_scenarios": {
+            "cli_apikey_firstparty": {
+              "extra_headers": [
+                "x-api-key"
+              ],
+              "extra_betas": [
+                "cyber-verification-status-2026-10-26"
+              ]
+            },
+            "cli_oauth_1h_cache_thinking_disabled": {
+              "extra_body_keys": [
+                "temperature"
+              ]
+            },
+            "cli_oauth_compact_and_post": {
+              "extra_headers": [
+                "x-cc-compaction-request",
+                "x-cc-context-compacted",
+                "x-claude-code-compaction",
+                "x-claude-code-context-compacted"
+              ],
+              "extra_betas": [
+                "thinking-display-updates-2026-08-18"
+              ],
+              "diagnostics_non_null_types": {
+                "previous_message_id": "str"
+              }
+            },
+            "cli_oauth_context_1m": {
+              "extra_betas": [
+                "context-1m-2025-08-07"
+              ]
+            },
+            "cli_oauth_custom_base_url": {},
+            "cli_oauth_haiku_no_tools": {},
+            "cli_oauth_multimodal_image": {
+              "extra_betas": [
+                "thinking-display-updates-2026-08-18"
+              ]
+            },
+            "cli_oauth_multiturn_tool": {
+              "extra_headers": [
+                "x-claude-code-prev-tool-durations"
+              ],
+              "diagnostics_non_null_types": {
+                "previous_message_id": "str"
+              }
+            },
+            "cli_oauth_opus_thinking_effort": {},
+            "cli_oauth_sdk_stream_json": {
+              "extra_betas": [
+                "thinking-display-updates-2026-08-18"
+              ]
+            },
+            "cli_oauth_subagent_blocking": {
+              "extra_headers": [
+                "x-claude-code-agent-id",
+                "x-claude-code-agent-type",
+                "x-claude-code-prev-tool-durations"
+              ],
+              "diagnostics_non_null_types": {
+                "previous_message_id": "str"
+              }
+            },
+            "cli_oauth_websearch_aux": {
+              "extra_headers": [
+                "x-claude-code-prev-tool-durations"
+              ],
+              "extra_body_keys": [
+                "temperature",
+                "tool_choice"
+              ],
+              "diagnostics_non_null_types": {
+                "previous_message_id": "str"
+              }
+            }
+          },
+          "other_endpoints_seen": [
+            "GET /api/claude_code/policy_limits",
+            "GET /api/claude_code/settings"
+          ],
           "platforms": {
             "darwin-arm64": {
               "ja4": "t13d1713h1_5b57614c22b0_cede769a2fb3",
@@ -946,6 +1553,7 @@
       "observed_oldest_compatible_version": "19.39161.7",
       "breaking_boundaries": [],
       "breaking_candidates": [],
+      "runtime_changes": [],
       "versions": {
         "19.39161.7": {
           "build_date": "2026-12-21T05:34:22.490Z",
@@ -1079,6 +1687,100 @@
             "ToolSearch",
             "Workflow",
             "Write"
+          ],
+          "static_headers": {
+            "accept": "application/json",
+            "accept-encoding": "gzip, deflate, br, zstd",
+            "anthropic-client-platform": "desktop_app",
+            "anthropic-dangerous-direct-browser-access": "true",
+            "anthropic-version": "2023-06-01",
+            "connection": "keep-alive",
+            "content-type": "application/json",
+            "x-app": "cli",
+            "x-claude-1p-request-class": "main",
+            "x-claude-code-request-class": "main",
+            "x-claude-code-sandy-plover": "[]"
+          },
+          "system_shape": {
+            "type": "array",
+            "block_count": 4,
+            "blocks": [
+              {
+                "is_billing_header": true,
+                "keys": [
+                  "type",
+                  "text"
+                ],
+                "cache_control": null
+              },
+              {
+                "is_billing_header": false,
+                "keys": [
+                  "type",
+                  "text"
+                ],
+                "cache_control": null,
+                "text_prefix": "You are a Claude agent, built on Anthropic's Claude Agent SDK."
+              },
+              {
+                "is_billing_header": false,
+                "keys": [
+                  "type",
+                  "text",
+                  "cache_control"
+                ],
+                "cache_control": {
+                  "type": "ephemeral",
+                  "ttl": "1h",
+                  "scope": "global"
+                },
+                "text_prefix": "\\nYou are an agent working with the user toward their goals, using your own judgm"
+              },
+              {
+                "is_billing_header": false,
+                "keys": [
+                  "type",
+                  "text",
+                  "cache_control"
+                ],
+                "cache_control": {
+                  "type": "ephemeral",
+                  "ttl": "1h"
+                },
+                "text_prefix": "# Text output (does not apply to tool calls)\\nAssume users can't see most tool ca"
+              }
+            ]
+          },
+          "nested_body_shapes": {
+            "thinking": {
+              "type": "adaptive",
+              "display": "updates"
+            },
+            "output_config": {
+              "effort": "high"
+            },
+            "context_management_edits": [
+              "clear_thinking_20251015"
+            ],
+            "diagnostics_keys": [
+              "previous_message_id"
+            ]
+          },
+          "deferred_tool_names": [],
+          "builtin_tool_schemas": {},
+          "secondary_scenarios": {
+            "desktop_ccd_3p": {},
+            "desktop_cowork_local_agent": {},
+            "desktop_oneshot_side_query": {
+              "extra_betas": [
+                "claude-code-side-query-2026-09-29"
+              ]
+            },
+            "desktop_title_gen_cli": {}
+          },
+          "other_endpoints_seen": [
+            "GET /api/claude_code/policy_limits",
+            "GET /api/claude_code/settings"
           ],
           "platforms": {
             "darwin-arm64": {
@@ -1237,6 +1939,100 @@
             "ToolSearch",
             "Workflow",
             "Write"
+          ],
+          "static_headers": {
+            "accept": "application/json",
+            "accept-encoding": "gzip, deflate, br, zstd",
+            "anthropic-client-platform": "desktop_app",
+            "anthropic-dangerous-direct-browser-access": "true",
+            "anthropic-version": "2023-06-01",
+            "connection": "keep-alive",
+            "content-type": "application/json",
+            "x-app": "cli",
+            "x-claude-1p-request-class": "main",
+            "x-claude-code-request-class": "main",
+            "x-claude-code-sandy-plover": "[]"
+          },
+          "system_shape": {
+            "type": "array",
+            "block_count": 4,
+            "blocks": [
+              {
+                "is_billing_header": true,
+                "keys": [
+                  "type",
+                  "text"
+                ],
+                "cache_control": null
+              },
+              {
+                "is_billing_header": false,
+                "keys": [
+                  "type",
+                  "text"
+                ],
+                "cache_control": null,
+                "text_prefix": "You are a Claude agent, built on Anthropic's Claude Agent SDK."
+              },
+              {
+                "is_billing_header": false,
+                "keys": [
+                  "type",
+                  "text",
+                  "cache_control"
+                ],
+                "cache_control": {
+                  "type": "ephemeral",
+                  "ttl": "1h",
+                  "scope": "global"
+                },
+                "text_prefix": "\\nYou are an agent working with the user toward their goals, using your own judgm"
+              },
+              {
+                "is_billing_header": false,
+                "keys": [
+                  "type",
+                  "text",
+                  "cache_control"
+                ],
+                "cache_control": {
+                  "type": "ephemeral",
+                  "ttl": "1h"
+                },
+                "text_prefix": "# Text output (does not apply to tool calls)\\nAssume users can't see most tool ca"
+              }
+            ]
+          },
+          "nested_body_shapes": {
+            "thinking": {
+              "type": "adaptive",
+              "display": "updates"
+            },
+            "output_config": {
+              "effort": "high"
+            },
+            "context_management_edits": [
+              "clear_thinking_20251015"
+            ],
+            "diagnostics_keys": [
+              "previous_message_id"
+            ]
+          },
+          "deferred_tool_names": [],
+          "builtin_tool_schemas": {},
+          "secondary_scenarios": {
+            "desktop_ccd_3p": {},
+            "desktop_cowork_local_agent": {},
+            "desktop_oneshot_side_query": {
+              "extra_betas": [
+                "claude-code-side-query-2026-09-29"
+              ]
+            },
+            "desktop_title_gen_cli": {}
+          },
+          "other_endpoints_seen": [
+            "GET /api/claude_code/policy_limits",
+            "GET /api/claude_code/settings"
           ],
           "platforms": {
             "darwin-arm64": {
