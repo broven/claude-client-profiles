@@ -8,6 +8,13 @@ import argparse
 import json
 import os
 import re
+import sys
+
+SCRIPT_DIR = os.path.dirname(os.path.abspath(__file__))
+if SCRIPT_DIR not in sys.path:
+    sys.path.insert(0, SCRIPT_DIR)
+
+import offline_capture as oc  # noqa: E402
 
 CLIENT_DEFAULTS = {
     "claude-code-cli": {
@@ -162,6 +169,29 @@ def _is_platform_json(filename: str) -> bool:
     return filename.endswith(".json") and filename != "inventory.json"
 
 
+def extract_profile_builtin_tools(profile: dict) -> list[str]:
+    """Return sorted unique built-in tool names recorded in a platform profile."""
+    if not isinstance(profile, dict):
+        return []
+    top = profile.get("builtin_tool_names")
+    if isinstance(top, list):
+        return sorted({name.strip() for name in top if oc.is_builtin_tool_name(name)})
+    return oc.summarize_builtin_tools(profile.get("scenarios") or {})
+
+
+def diff_builtin_tools(
+    prev_tools: list[str] | None,
+    cur_tools: list[str] | None,
+) -> dict[str, list[str]]:
+    """Compute sorted tools_added and tools_removed between two built-in tool lists."""
+    prev_set = {name.strip() for name in (prev_tools or []) if oc.is_builtin_tool_name(name)}
+    cur_set = {name.strip() for name in (cur_tools or []) if oc.is_builtin_tool_name(name)}
+    return {
+        "tools_added": sorted(cur_set - prev_set),
+        "tools_removed": sorted(prev_set - cur_set),
+    }
+
+
 def build_cross_platform_markdown(
     version: str,
     profiles: dict[str, dict],
@@ -251,10 +281,12 @@ def build_cross_platform_markdown(
     base_hdrs = _headers_map(base_msg)
     base_betas = (base_msg or {}).get("body_shape", {}).get("anthropic_beta_ordered", [])
     base_keys = (base_msg or {}).get("body_shape", {}).get("top_level_key_order", [])
+    base_tools = extract_profile_builtin_tools(profiles[base_p])
 
     order_same = True
     betas_same = True
     keys_same = True
+    tools_same = True
     hdr_val_diffs = []
 
     for p in plats[1:]:
@@ -263,6 +295,7 @@ def build_cross_platform_markdown(
         cur_hdrs = _headers_map(msg)
         cur_betas = (msg or {}).get("body_shape", {}).get("anthropic_beta_ordered", [])
         cur_keys = (msg or {}).get("body_shape", {}).get("top_level_key_order", [])
+        cur_tools = extract_profile_builtin_tools(profiles[p])
 
         if cur_order != base_order:
             order_same = False
@@ -279,6 +312,14 @@ def build_cross_platform_markdown(
             lines.append(f"- Body top-level key order differs on `{p}`:")
             lines.append(f"  - `{base_p}`: `{base_keys}`")
             lines.append(f"  - `{p}`: `{cur_keys}`")
+        if cur_tools != base_tools:
+            tools_same = False
+            td = diff_builtin_tools(base_tools, cur_tools)
+            lines.append(f"- Built-in `tools` differs on `{p}` (vs `{base_p}`):")
+            if td["tools_added"]:
+                lines.append(f"  - extra on `{p}`: `{td['tools_added']}`")
+            if td["tools_removed"]:
+                lines.append(f"  - missing on `{p}`: `{td['tools_removed']}`")
 
         all_k = sorted(set(base_hdrs.keys()) | set(cur_hdrs.keys()), key=str.lower)
         for k in all_k:
@@ -291,6 +332,8 @@ def build_cross_platform_markdown(
         lines.append(f"- `anthropic-beta` ordered list: **identical** across all platforms (`{len(base_betas)}` betas).")
     if keys_same:
         lines.append(f"- JSON body top-level key order: **identical** across all platforms (`{base_keys}`).")
+    if tools_same:
+        lines.append(f"- Built-in `tools`: **identical** across all platforms (`{len(base_tools)}` tools).")
 
     if hdr_val_diffs:
         lines.extend(["", "### Header Value Differences Across Platforms", ""])
@@ -381,6 +424,17 @@ def build_version_diff_markdown(
     else:
         lines.append("- Body top-level keys unchanged.")
 
+    p_tools = extract_profile_builtin_tools(prev_profile)
+    c_tools = extract_profile_builtin_tools(cur_profile)
+    t_diff = diff_builtin_tools(p_tools, c_tools)
+    if t_diff["tools_added"] or t_diff["tools_removed"]:
+        lines.append("- Built-in `tools` changed:")
+        lines.append(f"  - `tools_removed`: `{t_diff['tools_removed']}`")
+        lines.append(f"  - `tools_added`: `{t_diff['tools_added']}`")
+        lines.append(f"  - full new set ({len(c_tools)}): `{c_tools}`")
+    else:
+        lines.append(f"- Built-in `tools` unchanged ({len(c_tools)} tools).")
+
     lines.append("")
     return "\n".join(lines)
 
@@ -430,8 +484,10 @@ def extract_version_manifest_entry(
     billing = _extract_billing_header(ref_body)
 
     plat_entries = {}
+    version_tools: set[str] = set()
     for p in plats:
         pr = profiles[p]
+        version_tools.update(extract_profile_builtin_tools(pr))
         pm = _first_message(pr, primary) or {}
         ph_l = _headers_map_lower(pm)
         ptls = pr.get("canonical_tls") or {}
@@ -475,6 +531,7 @@ def extract_version_manifest_entry(
         "metadata_user_id_format": md.get("user_id_format"),
         "metadata_user_id_keys": md.get("user_id_key_order") or [],
         "top_level_key_order": ref_body.get("top_level_key_order") or [],
+        "builtin_tool_names": sorted(version_tools),
         "platforms": plat_entries,
     }
     if inventory:
@@ -497,6 +554,8 @@ def detect_version_boundaries(versions_map: dict[str, dict]) -> dict:
       explicitly mark as breaking:
       - Unregistered new HTTP header not in `KNOWN_SAFE_HEADERS`.
       - Unregistered new top-level JSON body key not in `KNOWN_OPTIONAL_BODY_KEYS`.
+      - Removed built-in tool name(s) in `builtin_tool_names` between consecutive
+        archived versions.
     """
     ordered = sorted(versions_map.keys(), key=_semver_key)
     auto_breaking: list[dict] = []
@@ -587,6 +646,20 @@ def detect_version_boundaries(versions_map: dict[str, dict]) -> dict:
                 "kind": "unknown_body_keys_added",
                 "items": new_unknown_keys,
             })
+
+        # Tier 2c: removed built-in tools
+        p_tools = prev.get("builtin_tool_names")
+        c_tools = cur.get("builtin_tool_names")
+        if isinstance(p_tools, list) and isinstance(c_tools, list) and p_tools:
+            t_diff = diff_builtin_tools(p_tools, c_tools)
+            if t_diff["tools_removed"]:
+                candidates.append({
+                    "from_version": prev_v,
+                    "to_version": cur_v,
+                    "tier": "needs_review",
+                    "kind": "builtin_tools_removed",
+                    "items": t_diff["tools_removed"],
+                })
 
     return {
         "derived_min_compatible_version": derived_min,

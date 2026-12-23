@@ -23,7 +23,7 @@ Every release is captured inside a loopback-only mock proxy (`127.0.0.1`) with O
   - Ordered `anthropic-beta` list
   - `x-anthropic-billing-header` parameter order and format
   - `metadata.user_id` format and key order
-  - `thinking`, `output_config`, `context_management`, `tools`, and `diagnostics` structural shape
+  - `thinking`, `output_config`, `context_management`, `tools` (including sorted `builtin_tool_names`), and `diagnostics` structural shape
 - **Desktop static package inventory (`inventory.json`)**:
   - Headless inspection of official macOS `.zip` and Windows `.nupkg` `app.asar` archives (Electron / Chromium / Node versions, SDK wrapper pin, client headers, betas, entrypoints)
 
