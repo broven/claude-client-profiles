@@ -291,6 +291,23 @@ class CaptureCliScenarioTests(unittest.TestCase):
                    for name in ("cli_oauth_sonnet_stream", ids[0])}
         self.assertEqual(capture_cli.summarize_tls(results), {"ja4": ids[0]})
 
+    def test_interactive_custom_base_url_scenario(self):
+        scenarios = capture_cli.build_scenarios("2.1.357")
+        scenario = scenarios[2]
+        self.assertEqual(scenario["id"], "cli_interactive_custom_base_url")
+        self.assertEqual(scenario["args"], ["--model", "claude-sonnet-4-6", "Say OK"])
+        self.assertNotIn("-p", scenario["args"])
+        self.assertEqual(scenario["env"], {
+            "CLAUDE_CODE_OAUTH_TOKEN": capture_cli.FAKE_OAUTH_TOKEN,
+            "CLAUDE_CODE_ENTRYPOINT": "cli",
+        })
+        self.assertTrue(scenario["use_pty"])
+        self.assertTrue(scenario["use_base_url"])
+        self.assertFalse(scenario["use_proxy"])
+        legacy = next(s for s in scenarios if s["id"] == "cli_oauth_custom_base_url")
+        self.assertIn("-p", legacy["args"])
+        self.assertFalse(legacy.get("use_pty", False))
+
     def test_desktop_and_sdk_all_tools_match_sonnet(self):
         desktop = {s["id"]: s for s in capture_desktop.build_desktop_scenarios("1.0.0", "0.3.357")}
         expanded = dict(desktop["desktop_ccd_1p_all_tools"])

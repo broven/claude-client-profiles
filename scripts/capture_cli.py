@@ -137,6 +137,14 @@ def build_scenarios(version: str) -> list[dict]:
             "use_pty": True,
         },
         {
+            "id": "cli_interactive_custom_base_url",
+            "args": ["--model", "claude-sonnet-4-6", "Say OK"],
+            "env": {"CLAUDE_CODE_OAUTH_TOKEN": FAKE_OAUTH_TOKEN, "CLAUDE_CODE_ENTRYPOINT": "cli"},
+            "use_proxy": False,
+            "use_base_url": True,
+            "use_pty": True,
+        },
+        {
             "id": "cli_oauth_sonnet_stream",
             "args": ["-p", "Say OK", "--model", "claude-sonnet-4-6", "--output-format", "json"],
             "env": {"CLAUDE_CODE_OAUTH_TOKEN": FAKE_OAUTH_TOKEN, "CLAUDE_CODE_ENTRYPOINT": "cli"},
