@@ -41,6 +41,8 @@ All scenarios use synthetic placeholder credentials (`sk-ant-oat01-...` / `sk-an
 
 The CLI primary baseline is `cli_interactive_sonnet_stream`, launched without `-p` in a real POSIX PTY under the same kernel isolation. Capture drains terminal output and stops the REPL after the first `/v1/messages` request; intentional termination is not a timeout. Windows falls back to non-PTY `-p` execution and records `pty_mode: fallback_non_pty`. Existing `-p` scenarios remain available, and older archives fall back to `cli_oauth_sonnet_stream` without changing their runtime manifest.
 
+CLI captures track both `direct_oauth` (the primary baseline) and `custom_endpoint` (`ANTHROPIC_BASE_URL`). The custom endpoint uses `cli_interactive_custom_base_url` in a real PTY; older archives fall back to `cli_oauth_custom_base_url`. When captured, both access profiles are recorded in `runtime-manifest.json`, and custom endpoint structural changes appear in version diffs and Tier-2 review candidates without raising the derived minimum compatible version.
+
 CLI (`cli_interactive_all_tools` and `cli_oauth_all_tools`), Desktop (`desktop_ccd_1p_all_tools`), and both SDKs (`sdk_ts_query_all_tools`, `sdk_py_query_all_tools`) also disable tool search with `ENABLE_TOOL_SEARCH=false` to capture the fully expanded tool schemas.
 
 ## Repository layout

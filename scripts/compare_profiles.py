@@ -36,6 +36,8 @@ CLIENT_DEFAULTS = {
     },
 }
 
+CUSTOM_ENDPOINT_SCENARIOS = ("cli_interactive_custom_base_url", "cli_oauth_custom_base_url")
+
 TLS_COMPARE_FIELDS = [
     "tls_version",
     "ja3",
@@ -283,6 +285,30 @@ def extract_nested_body_shapes(body_shape: dict) -> dict:
         "context_management_edits": list((body_shape.get("context_management") or {}).get("edit_types") or []),
         "diagnostics_keys": sorted((body_shape.get("diagnostics") or {}).get("keys") or []),
     }
+
+
+def extract_custom_endpoint_profile(profile: dict) -> dict | None:
+    for scenario_id in CUSTOM_ENDPOINT_SCENARIOS:
+        scenario = (profile.get("scenarios") or {}).get(scenario_id) or {}
+        for msg in scenario.get("messages") or []:
+            http = msg.get("http") or {}
+            if (http.get("path") or "").split("?", 1)[0] != "/v1/messages":
+                continue
+            body = msg.get("body_shape") or {}
+            md = body.get("metadata") or {}
+            return {
+                "scenario": scenario_id,
+                "header_order": http.get("header_order") or [],
+                "anthropic_beta_ordered": body.get("anthropic_beta_ordered") or [],
+                "static_headers": extract_static_headers(msg),
+                "billing_header": _extract_billing_header(body),
+                "metadata_user_id_format": md.get("user_id_format"),
+                "metadata_user_id_keys": md.get("user_id_key_order") or [],
+                "system_shape": extract_system_shape(body),
+                "nested_body_shapes": extract_nested_body_shapes(body),
+                "top_level_key_order": body.get("top_level_key_order") or [],
+            }
+    return None
 
 
 def extract_secondary_scenarios(
@@ -709,6 +735,11 @@ def build_version_diff_markdown(
         lines.append(f"- Built-in `tools` unchanged ({len(c_tools)} tools).")
 
     lines.extend(_additional_version_diff(prev_profile, cur_profile, primary, pm, cm))
+    custom_changes = _custom_endpoint_profile_changes(
+        extract_custom_endpoint_profile(prev_profile), extract_custom_endpoint_profile(cur_profile))
+    if custom_changes:
+        lines.extend(["", "## Custom Endpoint Profile (ANTHROPIC_BASE_URL)", "",
+                      *[f"- `{item}`" for item in custom_changes]])
     lines.append("")
     return "\n".join(lines)
 
@@ -816,6 +847,12 @@ def extract_version_manifest_entry(
         "other_endpoints_seen": extract_other_endpoints(profiles),
         "platforms": plat_entries,
     }
+    custom_ep = extract_custom_endpoint_profile(ref_prof)
+    if custom_ep is not None:
+        entry["access_profiles"] = {
+            "direct_oauth": {"scenario": primary},
+            "custom_endpoint": custom_ep,
+        }
     if inventory:
         entry["desktop_ccd_version"] = ref_prof.get("ccd_version") or inventory.get("primary_ccd_version")
         entry["desktop_runtime"] = inventory.get("runtime")
@@ -857,6 +894,29 @@ def _secondary_signal_changes(prev: dict, cur: dict, fields) -> list[str]:
     return changes
 
 
+def _custom_endpoint_profile_changes(prev: dict | None, cur: dict | None) -> list[str]:
+    if not isinstance(prev, dict) or not isinstance(cur, dict):
+        return []
+    changes = []
+    for field in ("header_order", "anthropic_beta_ordered", "metadata_user_id_keys", "top_level_key_order"):
+        p_values, c_values = set(prev.get(field) or []), set(cur.get(field) or [])
+        if field == "header_order":
+            p_values, c_values = {h.lower() for h in p_values}, {h.lower() for h in c_values}
+        for direction, values in (("added", c_values - p_values), ("removed", p_values - c_values)):
+            if values:
+                changes.append(f"{field}_{direction}: {sorted(values)}")
+    p_system, c_system = prev.get("system_shape") or {}, cur.get("system_shape") or {}
+    for item in _changed_fields(p_system, c_system, ("block_count", "prefix")):
+        changes.append(f"system_shape.{item}")
+    p_blocks, c_blocks = p_system.get("blocks") or [], c_system.get("blocks") or []
+    for i in range(max(len(p_blocks), len(c_blocks))):
+        p_block = p_blocks[i] if i < len(p_blocks) else {}
+        c_block = c_blocks[i] if i < len(c_blocks) else {}
+        for item in _changed_fields(p_block, c_block, ("cache_control", "text_prefix")):
+            changes.append(f"system_shape.block[{i}].{item}")
+    return changes
+
+
 def _review_signal_changes(prev: dict, cur: dict) -> dict[str, list[str]]:
     changes = {}
     p_order, c_order = prev.get("header_order"), cur.get("header_order")
@@ -895,6 +955,10 @@ def _review_signal_changes(prev: dict, cur: dict) -> dict[str, list[str]]:
         diff = diff_tool_schemas(p_schemas, c_schemas)
         changes["tool_schema_params_removed"] = sorted(
             diff["params_removed"] + [f"top_key:{key}" for key in diff["top_keys_removed"]])
+    p_access, c_access = prev.get("access_profiles"), cur.get("access_profiles")
+    if isinstance(p_access, dict) and isinstance(c_access, dict):
+        changes["custom_endpoint_profile_changed"] = _custom_endpoint_profile_changes(
+            p_access.get("custom_endpoint"), c_access.get("custom_endpoint"))
     return {kind: items for kind, items in changes.items() if items}
 
 

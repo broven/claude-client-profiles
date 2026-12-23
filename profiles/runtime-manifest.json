@@ -2196,6 +2196,139 @@
               "stainless_arch": "x64",
               "header_order_matches_canonical": true
             }
+          },
+          "access_profiles": {
+            "direct_oauth": {
+              "scenario": "cli_oauth_sonnet_stream"
+            },
+            "custom_endpoint": {
+              "scenario": "cli_oauth_custom_base_url",
+              "header_order": [
+                "Accept",
+                "Authorization",
+                "Content-Type",
+                "User-Agent",
+                "X-Claude-Code-Session-Id",
+                "X-Stainless-Arch",
+                "X-Stainless-Lang",
+                "X-Stainless-OS",
+                "X-Stainless-Package-Version",
+                "X-Stainless-Retry-Count",
+                "X-Stainless-Runtime",
+                "X-Stainless-Runtime-Version",
+                "X-Stainless-Timeout",
+                "anthropic-beta",
+                "anthropic-dangerous-direct-browser-access",
+                "anthropic-version",
+                "x-app",
+                "Connection",
+                "Host",
+                "Accept-Encoding",
+                "Content-Length"
+              ],
+              "anthropic_beta_ordered": [
+                "claude-code-20250219",
+                "oauth-2025-04-20",
+                "interleaved-thinking-2025-05-14",
+                "context-management-2025-06-27",
+                "thinking-token-count-2026-05-13",
+                "advanced-tool-use-2025-11-20",
+                "effort-2025-11-24",
+                "extended-cache-ttl-2025-04-11"
+              ],
+              "static_headers": {
+                "accept": "application/json",
+                "accept-encoding": "gzip, deflate, br, zstd",
+                "anthropic-dangerous-direct-browser-access": "true",
+                "anthropic-version": "2023-06-01",
+                "connection": "keep-alive",
+                "content-type": "application/json",
+                "x-app": "cli"
+              },
+              "billing_header": {
+                "param_order": [
+                  "cc_version",
+                  "cc_entrypoint"
+                ],
+                "cc_version_shape": "2.1.355.<fp>",
+                "cc_entrypoint": "sdk-cli",
+                "has_cch": false,
+                "cch_len": null,
+                "extra_keys": []
+              },
+              "metadata_user_id_format": "json_string",
+              "metadata_user_id_keys": [
+                "device_id",
+                "account_uuid",
+                "session_id",
+                "cc_entrypoint"
+              ],
+              "system_shape": {
+                "type": "array",
+                "block_count": 3,
+                "blocks": [
+                  {
+                    "is_billing_header": true,
+                    "keys": [
+                      "type",
+                      "text"
+                    ],
+                    "cache_control": null
+                  },
+                  {
+                    "is_billing_header": false,
+                    "keys": [
+                      "type",
+                      "text",
+                      "cache_control"
+                    ],
+                    "cache_control": {
+                      "type": "ephemeral",
+                      "ttl": "1h"
+                    },
+                    "text_prefix": "You are a Claude agent, built on Anthropic's Claude Agent SDK."
+                  },
+                  {
+                    "is_billing_header": false,
+                    "keys": [
+                      "type",
+                      "text",
+                      "cache_control"
+                    ],
+                    "cache_control": {
+                      "type": "ephemeral",
+                      "ttl": "1h"
+                    },
+                    "text_prefix": "\\nYou are an agent working with the user toward their goals, using your own judgm"
+                  }
+                ]
+              },
+              "nested_body_shapes": {
+                "thinking": {
+                  "type": "adaptive",
+                  "display": "omitted"
+                },
+                "output_config": {
+                  "effort": "high"
+                },
+                "context_management_edits": [
+                  "clear_thinking_20251015"
+                ],
+                "diagnostics_keys": []
+              },
+              "top_level_key_order": [
+                "model",
+                "messages",
+                "system",
+                "tools",
+                "metadata",
+                "max_tokens",
+                "thinking",
+                "context_management",
+                "output_config",
+                "stream"
+              ]
+            }
           }
         },
         "2.1.357": {
@@ -3032,6 +3165,139 @@
               "stainless_os": "Windows",
               "stainless_arch": "x64",
               "header_order_matches_canonical": true
+            }
+          },
+          "access_profiles": {
+            "direct_oauth": {
+              "scenario": "cli_interactive_sonnet_stream"
+            },
+            "custom_endpoint": {
+              "scenario": "cli_oauth_custom_base_url",
+              "header_order": [
+                "Accept",
+                "Authorization",
+                "Content-Type",
+                "User-Agent",
+                "X-Claude-Code-Session-Id",
+                "X-Stainless-Arch",
+                "X-Stainless-Lang",
+                "X-Stainless-OS",
+                "X-Stainless-Package-Version",
+                "X-Stainless-Retry-Count",
+                "X-Stainless-Runtime",
+                "X-Stainless-Runtime-Version",
+                "X-Stainless-Timeout",
+                "anthropic-beta",
+                "anthropic-dangerous-direct-browser-access",
+                "anthropic-version",
+                "x-app",
+                "Connection",
+                "Host",
+                "Accept-Encoding",
+                "Content-Length"
+              ],
+              "anthropic_beta_ordered": [
+                "claude-code-20250219",
+                "oauth-2025-04-20",
+                "interleaved-thinking-2025-05-14",
+                "context-management-2025-06-27",
+                "thinking-token-count-2026-05-13",
+                "advanced-tool-use-2025-11-20",
+                "effort-2025-11-24",
+                "extended-cache-ttl-2025-04-11"
+              ],
+              "static_headers": {
+                "accept": "application/json",
+                "accept-encoding": "gzip, deflate, br, zstd",
+                "anthropic-dangerous-direct-browser-access": "true",
+                "anthropic-version": "2023-06-01",
+                "connection": "keep-alive",
+                "content-type": "application/json",
+                "x-app": "cli"
+              },
+              "billing_header": {
+                "param_order": [
+                  "cc_version",
+                  "cc_entrypoint"
+                ],
+                "cc_version_shape": "2.1.357.<fp>",
+                "cc_entrypoint": "sdk-cli",
+                "has_cch": false,
+                "cch_len": null,
+                "extra_keys": []
+              },
+              "metadata_user_id_format": "json_string",
+              "metadata_user_id_keys": [
+                "device_id",
+                "account_uuid",
+                "session_id",
+                "cc_entrypoint"
+              ],
+              "system_shape": {
+                "type": "array",
+                "block_count": 3,
+                "blocks": [
+                  {
+                    "is_billing_header": true,
+                    "keys": [
+                      "type",
+                      "text"
+                    ],
+                    "cache_control": null
+                  },
+                  {
+                    "is_billing_header": false,
+                    "keys": [
+                      "type",
+                      "text",
+                      "cache_control"
+                    ],
+                    "cache_control": {
+                      "type": "ephemeral",
+                      "ttl": "1h"
+                    },
+                    "text_prefix": "You are a Claude agent, built on Anthropic's Claude Agent SDK."
+                  },
+                  {
+                    "is_billing_header": false,
+                    "keys": [
+                      "type",
+                      "text",
+                      "cache_control"
+                    ],
+                    "cache_control": {
+                      "type": "ephemeral",
+                      "ttl": "1h"
+                    },
+                    "text_prefix": "\\nYou are an agent working with the user toward their goals, using your own judgm"
+                  }
+                ]
+              },
+              "nested_body_shapes": {
+                "thinking": {
+                  "type": "adaptive",
+                  "display": "omitted"
+                },
+                "output_config": {
+                  "effort": "high"
+                },
+                "context_management_edits": [
+                  "clear_thinking_20251015"
+                ],
+                "diagnostics_keys": []
+              },
+              "top_level_key_order": [
+                "model",
+                "messages",
+                "system",
+                "tools",
+                "metadata",
+                "max_tokens",
+                "thinking",
+                "context_management",
+                "output_config",
+                "stream"
+              ]
             }
           }
         }

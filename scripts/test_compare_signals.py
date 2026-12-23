@@ -317,6 +317,12 @@ class CompareSignalsTests(unittest.TestCase):
                     self.assertTrue(new_fields <= entry.keys())
         versions = manifest["clients"]["claude-code-cli"]["versions"]
         self.assertTrue({"2.1.355", "2.1.357"} <= versions.keys())
+        for version in ("2.1.355", "2.1.357"):
+            with self.subTest(version=version):
+                access = versions[version]["access_profiles"]
+                self.assertEqual(access["direct_oauth"]["scenario"], versions[version]["primary_scenario"])
+                self.assertEqual(access["custom_endpoint"]["scenario"], "cli_oauth_custom_base_url")
+                self.assertTrue(access["custom_endpoint"]["header_order"])
 
     def test_cli_primary_scenario_preference_and_legacy_fallback(self):
         preferred = "cli_interactive_sonnet_stream"
@@ -350,6 +356,117 @@ class CompareSignalsTests(unittest.TestCase):
                               cp.build_version_diff_markdown("2.1.355", "2.1.357", profiles["darwin-arm64"],
                                                              profiles["darwin-arm64"], "darwin-arm64"))
         self.assertEqual(cp._pick_primary_scenario({"linux-x64": {"scenarios": {"first": {}}}}, preferred, [fallback]), "first")
+
+    def test_custom_endpoint_profile_selection(self):
+        interactive, legacy = "cli_interactive_custom_base_url", "cli_oauth_custom_base_url"
+        msg = message([["Accept", "json"], ["Authorization", "<redacted:token>"]], ["base"], ["model"],
+                      metadata={"user_id_format": "json_string", "user_id_key_order": ["device_id"]},
+                      billing_header={"param_order": ["cc_entrypoint"], "cc_entrypoint": "cli"},
+                      system={"type": "string", "prefix": "identity"}, thinking={"type": "adaptive"})
+        msg["http"]["path"] = "/v1/messages?beta=true"
+        unrelated = copy.deepcopy(msg)
+        unrelated["http"]["path"] = "/v1/messages/count_tokens"
+        cases = [
+            ({interactive: {"messages": [unrelated, msg]}, legacy: {"messages": [msg]}}, interactive),
+            ({legacy: {"messages": [msg]}}, legacy),
+            ({interactive: {"messages": []}, legacy: {"messages": [msg]}}, legacy),
+            ({interactive: {"messages": [unrelated]}, legacy: {"messages": [msg]}}, legacy),
+            ({}, None), ({interactive: {"messages": [unrelated]}}, None),
+        ]
+        for scenarios, expected in cases:
+            with self.subTest(expected=expected, scenarios=list(scenarios)):
+                pr = profile(message([], [], []))
+                pr["scenarios"].update(scenarios)
+                result = cp.extract_custom_endpoint_profile(pr)
+                entry = cp.extract_version_manifest_entry("claude-code-cli", "2.1.357", {"darwin-arm64": pr})
+                if expected is None:
+                    self.assertIsNone(result)
+                    self.assertNotIn("access_profiles", entry)
+                    continue
+                self.assertEqual(result, {
+                    "scenario": expected, "header_order": ["Accept", "Authorization"],
+                    "anthropic_beta_ordered": ["base"], "static_headers": {"accept": "json"},
+                    "billing_header": {"param_order": ["cc_entrypoint"], "cc_entrypoint": "cli"},
+                    "metadata_user_id_format": "json_string", "metadata_user_id_keys": ["device_id"],
+                    "system_shape": {"type": "string", "block_count": 1, "prefix": "identity"},
+                    "nested_body_shapes": {"thinking": {"type": "adaptive"}, "output_config": None,
+                                           "context_management_edits": [], "diagnostics_keys": []},
+                    "top_level_key_order": ["model"],
+                })
+                self.assertEqual(entry["access_profiles"], {
+                    "direct_oauth": {"scenario": "cli_oauth_sonnet_stream"}, "custom_endpoint": result,
+                })
+                self.assertEqual(entry["header_order"], [])
+
+    def test_custom_endpoint_review_and_markdown(self):
+        base = {"header_order": ["Accept", "X-App"], "anthropic_beta_ordered": ["base"],
+                "metadata_user_id_keys": ["device_id"], "top_level_key_order": ["model"],
+                "system_shape": {"type": "array", "block_count": 1, "blocks": [{
+                    "text_prefix": "identity", "cache_control": None}]}}
+        cases = [
+            ("header_order", ["Accept", "X-New"], ["header_order_added", "header_order_removed"]),
+            ("anthropic_beta_ordered", ["new"], ["anthropic_beta_ordered_added", "anthropic_beta_ordered_removed"]),
+            ("metadata_user_id_keys", ["account_id"], ["metadata_user_id_keys_added", "metadata_user_id_keys_removed"]),
+            ("top_level_key_order", ["messages"], ["top_level_key_order_added", "top_level_key_order_removed"]),
+            ("system_shape", {**base["system_shape"], "block_count": 2,
+                              "blocks": [base["system_shape"]["blocks"][0], {}]}, ["system_shape.block_count"]),
+            ("system_shape", {**base["system_shape"], "blocks": [{
+                "text_prefix": "new", "cache_control": {"type": "ephemeral"}}]},
+             ["system_shape.block[0].cache_control", "system_shape.block[0].text_prefix"]),
+        ]
+        for field, value, labels in cases:
+            with self.subTest(field=field, value=value):
+                changed = {**base, field: value}
+                result = cp.detect_version_boundaries({
+                    "2.1.355": {"access_profiles": {"custom_endpoint": base}},
+                    "2.1.357": {"access_profiles": {"custom_endpoint": changed}},
+                })
+                self.assertIsNone(result["derived_min_compatible_version"])
+                self.assertEqual(result["breaking_boundaries"], [])
+                self.assertEqual(len(result["breaking_candidates"]), 1)
+                event = result["breaking_candidates"][0]
+                self.assertEqual(event["kind"], "custom_endpoint_profile_changed")
+                self.assertEqual(event["tier"], "needs_review")
+                for label in labels:
+                    self.assertTrue(any(item.startswith(label + ":") for item in event["items"]))
+                profiles = []
+                for custom in (base, changed):
+                    msg = message([], [], [])
+                    msg["http"].update(path="/v1/messages", header_order=custom["header_order"])
+                    msg["body_shape"].update(
+                        anthropic_beta_ordered=custom["anthropic_beta_ordered"],
+                        top_level_key_order=custom["top_level_key_order"],
+                        metadata={"user_id_key_order": custom["metadata_user_id_keys"]},
+                        system={"type": "array", "blocks": custom["system_shape"]["blocks"]})
+                    pr = profile(message([], [], []))
+                    pr["scenarios"]["cli_oauth_custom_base_url"] = {"messages": [msg]}
+                    profiles.append(pr)
+                md = cp.build_version_diff_markdown("2.1.355", "2.1.357", *profiles, "darwin-arm64")
+                self.assertIn("## Custom Endpoint Profile (ANTHROPIC_BASE_URL)", md)
+                for label in labels:
+                    self.assertIn(label, md)
+
+    def test_custom_endpoint_missing_and_reordering_do_not_report(self):
+        custom = {"header_order": ["Accept", "X-App"], "anthropic_beta_ordered": ["a", "b"],
+                  "metadata_user_id_keys": ["device_id", "account_id"], "top_level_key_order": ["model", "messages"]}
+        captured = {"access_profiles": {"custom_endpoint": custom}}
+        reordered = {"access_profiles": {"custom_endpoint": {
+            "header_order": ["x-app", "ACCEPT"], "anthropic_beta_ordered": ["b", "a"],
+            "metadata_user_id_keys": ["account_id", "device_id"], "top_level_key_order": ["messages", "model"]}}}
+        for before, after in (({}, {}), ({}, captured), (captured, {}), (captured, reordered),
+                              ({"access_profiles": {"custom_endpoint": None}}, captured),
+                              ({"access_profiles": None}, captured)):
+            with self.subTest(before=before, after=after):
+                result = cp.detect_version_boundaries({"2.1.355": before, "2.1.357": after})
+                self.assertEqual(result["breaking_candidates"], [])
+                self.assertIsNone(result["derived_min_compatible_version"])
+        msg = message([], [], [])
+        msg["http"]["path"] = "/v1/messages"
+        pr = profile(msg)
+        pr["scenarios"]["cli_oauth_custom_base_url"] = {"messages": [msg]}
+        for before, after in ((pr, copy.deepcopy(pr)), (pr, profile(msg)), (profile(msg), pr)):
+            md = cp.build_version_diff_markdown("2.1.355", "2.1.357", before, after, "darwin-arm64")
+            self.assertNotIn("## Custom Endpoint Profile", md)
 
     def test_manifest_platform_union(self):
         first = profile(message([["Accept", "json"]], [], ["model"]),
