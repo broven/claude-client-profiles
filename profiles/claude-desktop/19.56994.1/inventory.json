@@ -1,0 +1,95 @@
+{
+  "schema_version": 1,
+  "client": "claude-desktop",
+  "app_version": "19.56994.1",
+  "bundle_id": "com.anthropic.claudefordesktop",
+  "pub_date": "2026-12-22T17:20:08.662Z",
+  "packages": {
+    "darwin-universal": {
+      "version": "19.56994.1",
+      "sha256": "078c6bf89f18f7174b26f31be14d6e5671c6d6ffc8ff56f40f096a74af9126d2",
+      "size": 415996499
+    },
+    "win32-x64": {
+      "version": "19.56994.1",
+      "filename": "AnthropicClaude-19.56994.1-full.nupkg",
+      "sha1": "9B54B7390D0087EC0A28E3C7988F3505E9C49921",
+      "sha256": "ee749608f008a53ff4ec16a3ab374389d5beee4b767835566edd55e8ec0f95be",
+      "size": 276860624
+    }
+  },
+  "runtime": {
+    "electron": "45.8.2",
+    "chromium": "156.0.8078.159",
+    "node": "24.24.0"
+  },
+  "primary_ccd_version": "2.1.355",
+  "ccd_version_source": "sdk_wrapper_paired",
+  "primary_sdk_version": "0.3.355",
+  "asar_signals": {
+    "embedded_ccd_versions": [],
+    "sdk_wrapper_versions": [
+      "0.3.355"
+    ],
+    "client_headers": [
+      "anthropic-client-app",
+      "anthropic-client-capabilities",
+      "anthropic-client-device-class",
+      "anthropic-client-device-link-intent",
+      "anthropic-client-feature",
+      "anthropic-client-os-platform",
+      "anthropic-client-os-version",
+      "anthropic-client-platform",
+      "anthropic-client-request-reason",
+      "anthropic-client-timezone",
+      "anthropic-client-total-memory-gb",
+      "anthropic-client-version",
+      "x-claude-code-managed-settings-checksum",
+      "x-claude-code-session-id",
+      "x-claude-code-signature",
+      "x-claude-code-upload-lane"
+    ],
+    "betas": [
+      "advanced-tool-use-2025-11-20",
+      "ccr-byoc-2025-07-29",
+      "ccr-triggers-2026-01-30",
+      "claude-code-side-query-2026-09-29",
+      "files-api-2025-04-14",
+      "managed-agents-2026-04-01",
+      "mcp-servers-2025-12-04",
+      "oauth-2025-04-20",
+      "oidc-federation-2026-04-01",
+      "per-turn-control-2026-07-01",
+      "pre-2026-07-28",
+      "tool-search-tool-2025-10-19"
+    ],
+    "entrypoints": [
+      "desktop_only",
+      "local-agent"
+    ],
+    "main_process_v1_messages_present": true,
+    "squirrel_update_template_found": false
+  },
+  "darwin_vs_win32_asar_signals_identical": true,
+  "electron_main_v1_messages_profile": {
+    "network_stack": "Electron 45.8.2 / Chromium 156.0.8078.159 session.fetch",
+    "alpn_expected": [
+      "h2",
+      "http/1.1"
+    ],
+    "headers": [
+      "anthropic-version: 2023-06-01",
+      "content-type: application/json",
+      "x-api-key OR authorization: Bearer <token>",
+      "anthropic-beta: oauth-2025-04-20 (when sk-ant-oat*)"
+    ],
+    "custom_user_agent": false,
+    "x_app_header": false,
+    "call_sites": [
+      "connection_probe (max_tokens=1)",
+      "title-gen (completeOneShot)",
+      "chrome_find (completeOneShot)",
+      "count_tokens"
+    ]
+  }
+}
