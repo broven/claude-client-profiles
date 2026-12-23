@@ -202,8 +202,9 @@ jobs:
 
   capture-py:
     name: Capture Python SDK (${{ matrix.platform }})
-    needs: [check]
-    if: needs.check.outputs.py_should_run == 'true'
+    # Serialize after capture-ts so TS and Python SDK jobs do not compete for macos-latest queue slots.
+    needs: [check, capture-ts]
+    if: always() && !cancelled() && needs.check.result == 'success' && needs.check.outputs.py_should_run == 'true'
     runs-on: ${{ matrix.os }}
     timeout-minutes: 45
     strategy:
