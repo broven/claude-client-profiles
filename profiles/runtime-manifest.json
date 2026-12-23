@@ -3415,18 +3415,32 @@
           "builtin_tool_names": [
             "Agent",
             "Bash",
+            "CronCreate",
+            "CronDelete",
+            "CronList",
             "DeferredToolPlaceholder",
             "Edit",
+            "EnterWorktree",
+            "ExitWorktree",
             "Glob",
             "Grep",
             "ListAgents",
             "MarkChapter",
+            "McpTaskCheck",
             "Monitor",
+            "NotebookEdit",
             "Read",
             "ReportFindings",
             "ScheduleWakeup",
+            "SendMessage",
             "Skill",
+            "TaskCreate",
+            "TaskGet",
+            "TaskList",
+            "TaskStop",
+            "TaskUpdate",
             "ToolSearch",
+            "WebSearch",
             "Workflow",
             "Write"
           ],
@@ -3508,8 +3522,479 @@
               "previous_message_id"
             ]
           },
-          "deferred_tool_names": [],
-          "builtin_tool_schemas": {},
+          "deferred_tool_names": [
+            "CronCreate",
+            "CronDelete",
+            "CronList",
+            "EnterWorktree",
+            "ExitWorktree",
+            "Monitor",
+            "NotebookEdit",
+            "SendMessage",
+            "TaskCreate",
+            "TaskGet",
+            "TaskList",
+            "TaskStop",
+            "TaskUpdate",
+            "WebSearch"
+          ],
+          "builtin_tool_schemas": {
+            "Agent": {
+              "top_keys": [
+                "description",
+                "input_schema",
+                "name"
+              ],
+              "input_properties": [
+                "description",
+                "effort",
+                "isolation",
+                "model",
+                "prompt",
+                "subagent_type"
+              ],
+              "required": [
+                "description",
+                "prompt"
+              ]
+            },
+            "Bash": {
+              "top_keys": [
+                "description",
+                "input_schema",
+                "name"
+              ],
+              "input_properties": [
+                "command",
+                "dangerouslyDisableSandbox",
+                "description",
+                "run_in_background",
+                "timeout"
+              ],
+              "required": [
+                "command"
+              ]
+            },
+            "CronCreate": {
+              "top_keys": [
+                "description",
+                "input_schema",
+                "name"
+              ],
+              "input_properties": [
+                "cron",
+                "durable",
+                "prompt",
+                "recurring"
+              ],
+              "required": [
+                "cron",
+                "prompt"
+              ]
+            },
+            "CronDelete": {
+              "top_keys": [
+                "description",
+                "input_schema",
+                "name"
+              ],
+              "input_properties": [
+                "id"
+              ],
+              "required": [
+                "id"
+              ]
+            },
+            "CronList": {
+              "top_keys": [
+                "description",
+                "input_schema",
+                "name"
+              ],
+              "input_properties": [],
+              "required": []
+            },
+            "DeferredToolPlaceholder": {
+              "top_keys": [
+                "defer_loading",
+                "description",
+                "input_schema",
+                "name"
+              ],
+              "input_properties": [],
+              "required": []
+            },
+            "Edit": {
+              "top_keys": [
+                "description",
+                "input_schema",
+                "name"
+              ],
+              "input_properties": [
+                "file_path",
+                "new_string",
+                "old_string",
+                "replace_all"
+              ],
+              "required": [
+                "file_path",
+                "new_string",
+                "old_string"
+              ]
+            },
+            "EnterWorktree": {
+              "top_keys": [
+                "description",
+                "input_schema",
+                "name"
+              ],
+              "input_properties": [
+                "name",
+                "path"
+              ],
+              "required": []
+            },
+            "ExitWorktree": {
+              "top_keys": [
+                "description",
+                "input_schema",
+                "name"
+              ],
+              "input_properties": [
+                "action",
+                "discard_changes"
+              ],
+              "required": [
+                "action"
+              ]
+            },
+            "Glob": {
+              "top_keys": [
+                "description",
+                "input_schema",
+                "name"
+              ],
+              "input_properties": [
+                "path",
+                "pattern"
+              ],
+              "required": [
+                "pattern"
+              ]
+            },
+            "Grep": {
+              "top_keys": [
+                "description",
+                "input_schema",
+                "name"
+              ],
+              "input_properties": [
+                "-A",
+                "-B",
+                "-C",
+                "-i",
+                "-n",
+                "-o",
+                "context",
+                "glob",
+                "head_limit",
+                "multiline",
+                "offset",
+                "output_mode",
+                "path",
+                "pattern",
+                "type"
+              ],
+              "required": [
+                "pattern"
+              ]
+            },
+            "ListAgents": {
+              "top_keys": [
+                "description",
+                "input_schema",
+                "name"
+              ],
+              "input_properties": [
+                "channel",
+                "cursor",
+                "q"
+              ],
+              "required": []
+            },
+            "MarkChapter": {
+              "top_keys": [
+                "description",
+                "input_schema",
+                "name"
+              ],
+              "input_properties": [
+                "summary",
+                "title"
+              ],
+              "required": [
+                "title"
+              ]
+            },
+            "McpTaskCheck": {
+              "top_keys": [
+                "description",
+                "input_schema",
+                "name"
+              ],
+              "input_properties": [
+                "task_id"
+              ],
+              "required": [
+                "task_id"
+              ]
+            },
+            "Monitor": {
+              "top_keys": [
+                "description",
+                "input_schema",
+                "name"
+              ],
+              "input_properties": [
+                "command",
+                "description",
+                "timeout_ms",
+                "ws"
+              ],
+              "required": [
+                "description",
+                "timeout_ms"
+              ]
+            },
+            "NotebookEdit": {
+              "top_keys": [
+                "description",
+                "input_schema",
+                "name"
+              ],
+              "input_properties": [
+                "cell_id",
+                "cell_type",
+                "edit_mode",
+                "new_source",
+                "notebook_path"
+              ],
+              "required": [
+                "new_source",
+                "notebook_path"
+              ]
+            },
+            "Read": {
+              "top_keys": [
+                "description",
+                "input_schema",
+                "name"
+              ],
+              "input_properties": [
+                "allow_large",
+                "file_path",
+                "limit",
+                "offset",
+                "pages"
+              ],
+              "required": [
+                "file_path"
+              ]
+            },
+            "ReportFindings": {
+              "top_keys": [
+                "description",
+                "input_schema",
+                "name"
+              ],
+              "input_properties": [
+                "findings",
+                "level"
+              ],
+              "required": [
+                "findings"
+              ]
+            },
+            "ScheduleWakeup": {
+              "top_keys": [
+                "description",
+                "input_schema",
+                "name"
+              ],
+              "input_properties": [
+                "delaySeconds",
+                "noop",
+                "prompt",
+                "reason",
+                "stop"
+              ],
+              "required": []
+            },
+            "SendMessage": {
+              "top_keys": [
+                "description",
+                "input_schema",
+                "name"
+              ],
+              "input_properties": [
+                "message",
+                "notify_when_idle",
+                "summary",
+                "to"
+              ],
+              "required": [
+                "message",
+                "to"
+              ]
+            },
+            "Skill": {
+              "top_keys": [
+                "description",
+                "input_schema",
+                "name"
+              ],
+              "input_properties": [
+                "args",
+                "skill"
+              ],
+              "required": [
+                "skill"
+              ]
+            },
+            "TaskCreate": {
+              "top_keys": [
+                "description",
+                "input_schema",
+                "name"
+              ],
+              "input_properties": [
+                "activeForm",
+                "description",
+                "metadata",
+                "subject"
+              ],
+              "required": [
+                "description",
+                "subject"
+              ]
+            },
+            "TaskGet": {
+              "top_keys": [
+                "description",
+                "input_schema",
+                "name"
+              ],
+              "input_properties": [
+                "taskId"
+              ],
+              "required": [
+                "taskId"
+              ]
+            },
+            "TaskList": {
+              "top_keys": [
+                "description",
+                "input_schema",
+                "name"
+              ],
+              "input_properties": [],
+              "required": []
+            },
+            "TaskStop": {
+              "top_keys": [
+                "description",
+                "input_schema",
+                "name"
+              ],
+              "input_properties": [
+                "shell_id",
+                "task_id"
+              ],
+              "required": []
+            },
+            "TaskUpdate": {
+              "top_keys": [
+                "description",
+                "input_schema",
+                "name"
+              ],
+              "input_properties": [
+                "activeForm",
+                "addBlockedBy",
+                "addBlocks",
+                "description",
+                "metadata",
+                "owner",
+                "status",
+                "subject",
+                "taskId"
+              ],
+              "required": [
+                "taskId"
+              ]
+            },
+            "ToolSearch": {
+              "top_keys": [
+                "description",
+                "input_schema",
+                "name"
+              ],
+              "input_properties": [
+                "max_results",
+                "query"
+              ],
+              "required": [
+                "query"
+              ]
+            },
+            "WebSearch": {
+              "top_keys": [
+                "description",
+                "input_schema",
+                "name"
+              ],
+              "input_properties": [
+                "allowed_domains",
+                "blocked_domains",
+                "query"
+              ],
+              "required": [
+                "query"
+              ]
+            },
+            "Workflow": {
+              "top_keys": [
+                "description",
+                "input_schema",
+                "name"
+              ],
+              "input_properties": [
+                "args",
+                "description",
+                "name",
+                "resumeFromRunId",
+                "script",
+                "scriptPath",
+                "title"
+              ],
+              "required": []
+            },
+            "Write": {
+              "top_keys": [
+                "description",
+                "input_schema",
+                "name"
+              ],
+              "input_properties": [
+                "content",
+                "file_path"
+              ],
+              "required": [
+                "content",
+                "file_path"
+              ]
+            }
+          },
           "secondary_scenarios": {
             "desktop_ccd_3p": {},
             "desktop_cowork_local_agent": {},

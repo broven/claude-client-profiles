@@ -29,10 +29,11 @@ Platforms captured: `darwin-arm64`, `win32-x64`
 
 ## 3. Primary Scenario (`desktop_ccd_1p`) HTTP Header & Body Diff
 
+- Built-in `tools` differs on `win32-x64` (vs `darwin-arm64`):
+  - extra on `win32-x64`: `['CronCreate', 'CronDelete', 'CronList', 'EnterWorktree', 'ExitWorktree', 'McpTaskCheck', 'NotebookEdit', 'SendMessage', 'TaskCreate', 'TaskGet', 'TaskList', 'TaskStop', 'TaskUpdate', 'WebSearch']`
 - Wire header order & casing: **identical** across all platforms (`28` headers).
 - `anthropic-beta` ordered list: **identical** across all platforms (`13` betas).
 - JSON body top-level key order: **identical** across all platforms (`['model', 'messages', 'system', 'tools', 'metadata', 'max_tokens', 'thinking', 'context_management', 'output_config', 'diagnostics', 'stream']`).
-- Built-in `tools`: **identical** across all platforms (`16` tools).
 
 ### Header Value Differences Across Platforms
 
@@ -46,6 +47,7 @@ Platforms captured: `darwin-arm64`, `win32-x64`
 | Scenario | `darwin-arm64` | `win32-x64` |
 | --- | --- | --- |
 | `desktop_ccd_1p` | 1 msgs (rc=0) | 1 msgs (rc=0) |
+| `desktop_ccd_1p_all_tools` | missing | 1 msgs (rc=0) |
 | `desktop_ccd_3p` | 1 msgs (rc=0) | 1 msgs (rc=0) |
 | `desktop_cowork_local_agent` | 1 msgs (rc=0) | 1 msgs (rc=0) |
 | `desktop_oneshot_side_query` | 1 msgs (rc=0) | 1 msgs (rc=0) |
