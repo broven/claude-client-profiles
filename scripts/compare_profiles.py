@@ -19,7 +19,8 @@ import offline_capture as oc  # noqa: E402
 CLIENT_DEFAULTS = {
     "claude-code-cli": {
         "title": "Claude Code CLI",
-        "primary_scenario": "cli_oauth_sonnet_stream",
+        "primary_scenario": "cli_interactive_sonnet_stream",
+        "fallback_primary_scenarios": ["cli_oauth_sonnet_stream"],
     },
     "claude-agent-sdk-ts": {
         "title": "Claude Agent SDK (TypeScript)",
@@ -162,11 +163,12 @@ def _extract_billing_header(body_shape: dict) -> dict | None:
     return None
 
 
-def _pick_primary_scenario(profiles: dict[str, dict], preferred: str | None) -> str:
-    if preferred:
+def _pick_primary_scenario(profiles: dict[str, dict], preferred: str | None,
+                           fallbacks: list[str] | None = None) -> str:
+    for candidate in ([preferred] if preferred else []) + list(fallbacks or []):
         for pr in profiles.values():
-            if preferred in pr.get("scenarios", {}):
-                return preferred
+            if candidate in pr.get("scenarios", {}):
+                return candidate
     for pr in profiles.values():
         keys = list(pr.get("scenarios", {}).keys())
         if keys:
@@ -369,7 +371,8 @@ def build_cross_platform_markdown(
 ) -> str:
     meta = CLIENT_DEFAULTS.get(client, {"title": client, "primary_scenario": None})
     title = meta["title"]
-    primary = _pick_primary_scenario(profiles, primary_scenario or meta["primary_scenario"])
+    primary = _pick_primary_scenario(profiles, primary_scenario or meta["primary_scenario"],
+                                     meta.get("fallback_primary_scenarios"))
 
     plats = sorted(profiles.keys())
     lines = [
@@ -637,7 +640,8 @@ def build_version_diff_markdown(
 ) -> str:
     meta = CLIENT_DEFAULTS.get(client, {"title": client, "primary_scenario": None})
     title = meta["title"]
-    primary = _pick_primary_scenario({plat: cur_profile}, primary_scenario or meta["primary_scenario"])
+    primary = _pick_primary_scenario({plat: cur_profile}, primary_scenario or meta["primary_scenario"],
+                                     meta.get("fallback_primary_scenarios"))
 
     lines = [
         f"# {title} `{prev_ver}` → `{cur_ver}` (`{plat}`) Diff",
@@ -724,7 +728,7 @@ def extract_version_manifest_entry(
 ) -> dict:
     """Build compact runtime-manifest entry for a single archived client version."""
     meta = CLIENT_DEFAULTS.get(client, {"title": client, "primary_scenario": None})
-    primary = _pick_primary_scenario(profiles, meta["primary_scenario"])
+    primary = _pick_primary_scenario(profiles, meta["primary_scenario"], meta.get("fallback_primary_scenarios"))
     plats = sorted(profiles.keys())
     ref_plat = "darwin-arm64" if "darwin-arm64" in profiles else plats[0]
     ref_prof = profiles[ref_plat]

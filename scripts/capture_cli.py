@@ -121,6 +121,22 @@ def build_scenarios(version: str) -> list[dict]:
     )
     return [
         {
+            "id": "cli_interactive_sonnet_stream",
+            "args": ["--model", "claude-sonnet-4-6", "Say OK"],
+            "env": {"CLAUDE_CODE_OAUTH_TOKEN": FAKE_OAUTH_TOKEN, "CLAUDE_CODE_ENTRYPOINT": "cli"},
+            "use_pty": True,
+        },
+        {
+            "id": "cli_interactive_all_tools",
+            "args": ["--model", "claude-sonnet-4-6", "Say OK"],
+            "env": {
+                "CLAUDE_CODE_OAUTH_TOKEN": FAKE_OAUTH_TOKEN,
+                "CLAUDE_CODE_ENTRYPOINT": "cli",
+                "ENABLE_TOOL_SEARCH": "false",
+            },
+            "use_pty": True,
+        },
+        {
             "id": "cli_oauth_sonnet_stream",
             "args": ["-p", "Say OK", "--model", "claude-sonnet-4-6", "--output-format", "json"],
             "env": {"CLAUDE_CODE_OAUTH_TOKEN": FAKE_OAUTH_TOKEN, "CLAUDE_CODE_ENTRYPOINT": "cli"},
@@ -263,7 +279,8 @@ def build_scenarios(version: str) -> list[dict]:
 
 def summarize_tls(scenarios_out: dict) -> dict | None:
     """Extract canonical TLS fingerprint from the first successful first-party CONNECT /v1/messages request."""
-    for sc_id in ("cli_oauth_sonnet_stream", "cli_oauth_opus_thinking_effort", "cli_apikey_firstparty"):
+    for sc_id in ("cli_interactive_sonnet_stream", "cli_oauth_sonnet_stream",
+                  "cli_oauth_opus_thinking_effort", "cli_apikey_firstparty"):
         sc = scenarios_out.get(sc_id)
         if not sc:
             continue
@@ -320,6 +337,7 @@ def main() -> None:
                 use_base_url=sc.get("use_base_url", False),
                 response_handler=sc.get("response_handler"),
                 seed_version=version,
+                use_pty=sc.get("use_pty", False),
             )
             results[sc["id"]] = res
             sys.stderr.write(
@@ -363,14 +381,14 @@ def main() -> None:
         json.dump(profile, f, indent=2, ensure_ascii=False)
         f.write("\n")
 
-    # Fail loudly if the primary scenario captured zero /v1/messages requests
-    primary = results.get("cli_oauth_sonnet_stream")
-    if primary is not None and primary.get("messages_count", 0) == 0:
-        sys.stderr.write(
-            f"ERROR: primary scenario cli_oauth_sonnet_stream captured 0 /v1/messages requests: "
-            f"{primary.get('stderr_tail', '')}\n"
-        )
-        sys.exit(1)
+    for primary_id in ("cli_interactive_sonnet_stream", "cli_oauth_sonnet_stream"):
+        primary = results.get(primary_id)
+        if primary is not None and primary.get("messages_count", 0) == 0:
+            sys.stderr.write(
+                f"ERROR: primary scenario {primary_id} captured 0 /v1/messages requests: "
+                f"{primary.get('stderr_tail', '')}\n"
+            )
+            sys.exit(1)
     if canonical_tls is None:
         sys.stderr.write("ERROR: failed to capture canonical TLS ClientHello\n")
         sys.exit(1)

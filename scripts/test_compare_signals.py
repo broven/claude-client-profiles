@@ -318,6 +318,39 @@ class CompareSignalsTests(unittest.TestCase):
         versions = manifest["clients"]["claude-code-cli"]["versions"]
         self.assertTrue({"2.1.355", "2.1.357"} <= versions.keys())
 
+    def test_cli_primary_scenario_preference_and_legacy_fallback(self):
+        preferred = "cli_interactive_sonnet_stream"
+        fallback = "cli_oauth_sonnet_stream"
+        interactive = message([['X-App', 'cli'], ['x-claude-code-request-class', 'external']], [],
+                              ['model', 'thinking', 'metadata'],
+                              thinking={"type": "adaptive", "display": "updates"},
+                              billing_header={"cc_entrypoint": "cli", "param_order": ["cc_entrypoint"]},
+                              metadata={"user_id_format": "json_string", "user_id_key_order": ["cc_entrypoint"]})
+        legacy = message([['X-App', 'cli']], [], ['model'],
+                         billing_header={"cc_entrypoint": "sdk-cli", "param_order": ["cc_entrypoint"]})
+        cases = [
+            ({"cli_apikey_firstparty": {"messages": []}, fallback: {"messages": [legacy]},
+              preferred: {"messages": [interactive]}}, preferred, "cli", {"type": "adaptive", "display": "updates"}),
+            ({"cli_apikey_firstparty": {"messages": []}, fallback: {"messages": [legacy]}},
+             fallback, "sdk-cli", None),
+        ]
+        for scenarios, expected, entrypoint, thinking in cases:
+            with self.subTest(expected=expected):
+                profiles = {"darwin-arm64": {"scenarios": scenarios}}
+                self.assertEqual(cp._pick_primary_scenario(profiles, preferred, [fallback]), expected)
+                entry = cp.extract_version_manifest_entry("claude-code-cli", "2.1.357", profiles)
+                self.assertEqual(entry["primary_scenario"], expected)
+                self.assertEqual(entry["billing_header"]["cc_entrypoint"], entrypoint)
+                self.assertEqual(entry["nested_body_shapes"]["thinking"], thinking)
+                expected_headers = {"x-app": "cli"}
+                if expected == preferred:
+                    expected_headers["x-claude-code-request-class"] = "external"
+                self.assertEqual(entry["static_headers"], expected_headers)
+                self.assertIn(f"Primary Scenario (`{expected}`)",
+                              cp.build_version_diff_markdown("2.1.355", "2.1.357", profiles["darwin-arm64"],
+                                                             profiles["darwin-arm64"], "darwin-arm64"))
+        self.assertEqual(cp._pick_primary_scenario({"linux-x64": {"scenarios": {"first": {}}}}, preferred, [fallback]), "first")
+
     def test_manifest_platform_union(self):
         first = profile(message([["Accept", "json"]], [], ["model"]),
                         deferred_tool_names=["Read"], builtin_tool_schemas={"Read": schema(["path"], ["name"], ["path"])})

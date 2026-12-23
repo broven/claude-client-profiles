@@ -212,6 +212,11 @@ def build_ts_probes(sdk_dir: str) -> list[dict]:
             {"ANTHROPIC_API_KEY": FAKE_API_KEY, "CLAUDE_CODE_OAUTH_TOKEN": None},
         ),
     ]
+    _, sonnet_options, sonnet_env = probes[0]
+    probes.insert(1, (
+        "sdk_ts_query_all_tools", sonnet_options,
+        {**sonnet_env, "ENABLE_TOOL_SEARCH": "false"},
+    ))
     out = []
     for sc_id, opts, env in probes:
         script_path = os.path.join(sdk_dir, f"probe_{sc_id}.mjs")
@@ -245,6 +250,11 @@ def build_py_probes(work_dir: str) -> list[dict]:
             {"ANTHROPIC_API_KEY": FAKE_API_KEY, "CLAUDE_CODE_OAUTH_TOKEN": None},
         ),
     ]
+    _, sonnet_options, sonnet_env = probes[0]
+    probes.insert(1, (
+        "sdk_py_query_all_tools", sonnet_options,
+        {**sonnet_env, "ENABLE_TOOL_SEARCH": "false"},
+    ))
     out = []
     for sc_id, opts_expr, env in probes:
         script_path = os.path.join(work_dir, f"probe_{sc_id}.py")

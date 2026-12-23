@@ -2,7 +2,7 @@
 """Run 100% air-gapped wire-profile capture for Claude Desktop embedded CCD.
 
 Reads Desktop app version & SDK wrapper version from inventory.json (produced
-by fetch_desktop.py), executes the 5 official Desktop CCD spawn configurations
+by fetch_desktop.py), executes the official Desktop CCD spawn configurations
 against the loopback-only offline capture proxy, and emits a normalized
 per-platform profile JSON.
 """
@@ -35,7 +35,7 @@ def _stream_json_stdin(prompt: str) -> bytes:
 
 
 def build_desktop_scenarios(app_version: str, sdk_version: str) -> list[dict]:
-    return [
+    scenarios = [
         {
             "id": "desktop_ccd_1p",
             "args": [
@@ -134,6 +134,13 @@ def build_desktop_scenarios(app_version: str, sdk_version: str) -> list[dict]:
             },
         },
     ]
+    primary = scenarios[0]
+    scenarios.insert(1, {
+        **primary,
+        "id": "desktop_ccd_1p_all_tools",
+        "env": {**primary["env"], "ENABLE_TOOL_SEARCH": "false"},
+    })
+    return scenarios
 
 
 def main() -> None:
