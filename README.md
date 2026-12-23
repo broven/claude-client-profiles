@@ -5,7 +5,7 @@ Automated, 100% air-gapped wire-profile archive for official Claude clients acro
 - **Claude Code CLI** (`claude-code-cli`): `darwin-arm64`, `linux-x64`, `win32-x64`
 - **Claude Agent SDK — TypeScript** (`claude-agent-sdk-ts`, `@anthropic-ai/claude-agent-sdk`): `darwin-arm64`, `linux-x64`, `win32-x64`
 - **Claude Agent SDK — Python** (`claude-agent-sdk-py`, `claude-agent-sdk`): `darwin-arm64`, `linux-x64`, `win32-x64`
-- **Claude Desktop** (`claude-desktop`, static `app.asar` inventory + embedded CCD 5-scenario capture): `darwin-arm64`, `win32-x64`
+- **Claude Desktop** (`claude-desktop`, static `app.asar` inventory + embedded CCD 6-scenario capture): `darwin-arm64`, `win32-x64`
 
 Every release is captured inside a loopback-only mock proxy (`127.0.0.1`) with OS-level egress blocking so **zero requests ever reach Anthropic's API, OAuth, or telemetry endpoints**.
 
@@ -38,6 +38,10 @@ During capture, only public static release distributions (`downloads.claude.ai`,
 | `win32-x64` | Windows Firewall outbound `Block` rules on all non-loopback IPv4/IPv6 ranges for captured executables |
 
 All scenarios use synthetic placeholder credentials (`sk-ant-oat01-...` / `sk-ant-api03-...`) and a synthetic loopback SSE/JSON responder.
+
+The CLI primary baseline is `cli_interactive_sonnet_stream`, launched without `-p` in a real POSIX PTY under the same kernel isolation. Capture drains terminal output and stops the REPL after the first `/v1/messages` request; intentional termination is not a timeout. Windows falls back to non-PTY `-p` execution and records `pty_mode: fallback_non_pty`. Existing `-p` scenarios remain available, and older archives fall back to `cli_oauth_sonnet_stream` without changing their runtime manifest.
+
+CLI (`cli_interactive_all_tools` and `cli_oauth_all_tools`), Desktop (`desktop_ccd_1p_all_tools`), and both SDKs (`sdk_ts_query_all_tools`, `sdk_py_query_all_tools`) also disable tool search with `ENABLE_TOOL_SEARCH=false` to capture the fully expanded tool schemas.
 
 ## Repository layout
 

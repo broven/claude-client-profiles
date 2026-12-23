@@ -1276,18 +1276,92 @@ def make_isolated_env(proxy_port: int, ca_cert: str, home_dir: str, extra_env: d
     return env
 
 
+def _run_isolated_pty(cmd: list[str], env: dict[str, str], cwd: str,
+                      timeout: int, records: list[dict]) -> tuple[int, bool, str]:
+    import errno
+    import pty
+    import select
+
+    if platform.system().lower() == "darwin" and shutil.which("sandbox-exec"):
+        cmd = ["sandbox-exec", "-p", MACOS_SANDBOX_PROFILE] + list(cmd)
+    master, slave = pty.openpty()
+    proc = None
+    output_tail = b""
+    timed_out = False
+    try:
+        try:
+            proc = subprocess.Popen(cmd, env=env, cwd=cwd, stdin=slave, stdout=slave,
+                                    stderr=slave, close_fds=True)
+        finally:
+            os.close(slave)
+        os.set_blocking(master, False)
+        deadline = time.monotonic() + timeout
+        captured_at = None
+        while True:
+            now = time.monotonic()
+            if captured_at is None and any(
+                r.get("http", {}).get("path", "").split("?", 1)[0] == "/v1/messages"
+                for r in records
+            ):
+                captured_at = now
+            if captured_at is not None and now >= captured_at + 0.3:
+                break
+            if now >= deadline:
+                timed_out = captured_at is None and proc.poll() is None
+                break
+            wait_until = min(deadline, captured_at + 0.3) if captured_at is not None else deadline
+            ready, _, _ = select.select([master], [], [], min(0.05, max(0, wait_until - now)))
+            if not ready:
+                if proc.poll() is not None:
+                    break
+                continue
+            try:
+                chunk = os.read(master, 65536)
+            except BlockingIOError:
+                continue
+            except OSError as exc:
+                # Linux reports the closed slave as EIO rather than an empty read.
+                if exc.errno != errno.EIO:
+                    raise
+                break
+            if not chunk:
+                break
+            output_tail = (output_tail + chunk)[-400:]
+    finally:
+        try:
+            if proc is not None:
+                if proc.poll() is None:
+                    proc.terminate()
+                    try:
+                        proc.wait(timeout=2)
+                    except subprocess.TimeoutExpired:
+                        proc.kill()
+                        proc.wait(timeout=2)
+                else:
+                    proc.wait(timeout=2)
+        finally:
+            os.close(master)
+    return proc.returncode, timed_out, output_tail.decode("utf-8", "replace")
+
+
 def capture_scenario(binary_path: str, cert_dir: str, name: str, cli_args: list[str],
                      extra_env: dict | None = None, stdin_data: bytes | None = None,
                      use_proxy: bool = True, use_base_url: bool = False,
-                     timeout: int = 35, response_handler=None, seed_version: str = "2.1.355") -> dict:
+                     timeout: int = 35, response_handler=None, seed_version: str = "2.1.355",
+                     use_pty: bool = False) -> dict:
     binary_path = os.path.abspath(binary_path)
     srv = OfflineCaptureServer(cert_dir=cert_dir, response_handler=response_handler).start()
-    home_dir = tempfile.mkdtemp(prefix="cc-offline-home-")
+    home_dir = os.path.realpath(tempfile.mkdtemp(prefix="cc-offline-home-"))
     try:
         claude_json = os.path.join(home_dir, ".claude.json")
         with open(claude_json, "w", encoding="utf-8") as f:
             json.dump({
                 "hasCompletedOnboarding": True,
+                "theme": "dark",
+                "projects": {home_dir: {
+                    "hasTrustDialogAccepted": True,
+                    "hasCompletedProjectOnboarding": True,
+                }},
                 "lastOnboardingVersion": seed_version,
                 "numStartups": 1,
                 "oauthAccount": {
@@ -1300,21 +1374,33 @@ def capture_scenario(binary_path: str, cert_dir: str, name: str, cli_args: list[
             srv.port, srv.ca_cert, home_dir=home_dir, extra_env=extra_env,
             use_proxy=use_proxy, use_base_url=use_base_url,
         )
-        try:
-            proc = run_isolated(
-                [binary_path] + list(cli_args),
-                env=env,
-                stdin_data=stdin_data,
-                timeout=timeout,
-                cwd=home_dir,
+        pty_mode = None
+        if use_pty and os.name != "nt":
+            pty_mode = "posix_pty"
+            rc, timed_out, stderr_tail = _run_isolated_pty(
+                [binary_path] + list(cli_args), env, home_dir, timeout, srv.records,
             )
-            rc = proc.returncode
-            timed_out = False
-            stderr_tail = proc.stderr.decode("utf-8", "replace")[-400:]
-        except subprocess.TimeoutExpired as exc:
-            rc = -1
-            timed_out = True
-            stderr_tail = (exc.stderr or b"").decode("utf-8", "replace")[-400:]
+        else:
+            run_args = list(cli_args)
+            if use_pty:
+                pty_mode = "fallback_non_pty"
+                if "-p" not in run_args and "--print" not in run_args:
+                    run_args.insert(0, "-p")
+            try:
+                proc = run_isolated(
+                    [binary_path] + run_args,
+                    env=env,
+                    stdin_data=stdin_data,
+                    timeout=timeout,
+                    cwd=home_dir,
+                )
+                rc = proc.returncode
+                timed_out = False
+                stderr_tail = proc.stderr.decode("utf-8", "replace")[-400:]
+            except subprocess.TimeoutExpired as exc:
+                rc = -1
+                timed_out = True
+                stderr_tail = (exc.stderr or b"").decode("utf-8", "replace")[-400:]
 
         records = list(srv.records)
         messages_reqs = [
@@ -1337,6 +1423,8 @@ def capture_scenario(binary_path: str, cert_dir: str, name: str, cli_args: list[
             "messages": messages_reqs,
             "other_endpoints_seen": other_paths,
         }
+        if pty_mode is not None:
+            out["pty_mode"] = pty_mode
         if len(messages_reqs) == 0 and stderr_tail:
             out["stderr_tail"] = stderr_tail
         return out

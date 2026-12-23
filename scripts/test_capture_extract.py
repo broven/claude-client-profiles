@@ -4,12 +4,15 @@
 import json
 import os
 import sys
+import tempfile
 import unittest
 
 SCRIPT_DIR = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, SCRIPT_DIR)
 
 import capture_cli  # noqa: E402
+import capture_desktop  # noqa: E402
+import capture_sdk  # noqa: E402
 import offline_capture as oc  # noqa: E402
 
 
@@ -270,6 +273,82 @@ class CaptureCliScenarioTests(unittest.TestCase):
         self.assertEqual(all_tools["env"]["ENABLE_TOOL_SEARCH"], "false")
         self.assertEqual(all_tools["env"]["CLAUDE_CODE_OAUTH_TOKEN"], base["env"]["CLAUDE_CODE_OAUTH_TOKEN"])
         self.assertEqual(all_tools["env"]["CLAUDE_CODE_ENTRYPOINT"], base["env"]["CLAUDE_CODE_ENTRYPOINT"])
+
+    def test_interactive_scenarios_and_tls_priority(self):
+        scenarios = capture_cli.build_scenarios("2.1.357")
+        ids = ["cli_interactive_sonnet_stream", "cli_interactive_all_tools"]
+        self.assertEqual([s["id"] for s in scenarios[:2]], ids)
+        for scenario in scenarios[:2]:
+            with self.subTest(scenario=scenario["id"]):
+                self.assertTrue(scenario["use_pty"])
+                self.assertNotIn("-p", scenario["args"])
+                self.assertEqual(scenario["args"], ["--model", "claude-sonnet-4-6", "Say OK"])
+                self.assertEqual(scenario["env"]["CLAUDE_CODE_ENTRYPOINT"], "cli")
+                self.assertEqual(scenario["env"]["CLAUDE_CODE_OAUTH_TOKEN"], capture_cli.FAKE_OAUTH_TOKEN)
+        self.assertEqual(scenarios[1]["env"]["ENABLE_TOOL_SEARCH"], "false")
+        results = {name: {"messages": [{"tls": {"ja4": name},
+                                       "captured": {"tls_handshake_ok": True}}]}
+                   for name in ("cli_oauth_sonnet_stream", ids[0])}
+        self.assertEqual(capture_cli.summarize_tls(results), {"ja4": ids[0]})
+
+    def test_desktop_and_sdk_all_tools_match_sonnet(self):
+        desktop = {s["id"]: s for s in capture_desktop.build_desktop_scenarios("1.0.0", "0.3.357")}
+        expanded = dict(desktop["desktop_ccd_1p_all_tools"])
+        self.assertEqual(expanded.pop("id"), "desktop_ccd_1p_all_tools")
+        expanded["env"] = dict(expanded["env"])
+        self.assertEqual(expanded["env"].pop("ENABLE_TOOL_SEARCH"), "false")
+        self.assertEqual(expanded, {k: v for k, v in desktop["desktop_ccd_1p"].items() if k != "id"})
+        with tempfile.TemporaryDirectory() as work_dir:
+            for language, builder in (("ts", capture_sdk.build_ts_probes), ("py", capture_sdk.build_py_probes)):
+                with self.subTest(language=language):
+                    probes = {s["id"]: s for s in builder(work_dir)}
+                    base = probes[f"sdk_{language}_query_sonnet"]
+                    all_tools = probes[f"sdk_{language}_query_all_tools"]
+                    self.assertEqual(all_tools["env"], {**base["env"], "ENABLE_TOOL_SEARCH": "false"})
+                    with open(base["script"], encoding="utf-8") as f:
+                        base_script = f.read()
+                    with open(all_tools["script"], encoding="utf-8") as f:
+                        self.assertEqual(f.read(), base_script)
+
+
+@unittest.skipIf(os.name == "nt", "POSIX PTY contract")
+class PtyCaptureTests(unittest.TestCase):
+    def test_real_pty_capture_and_bounded_shutdown(self):
+        setup = (
+            "import json, os, signal, socket, time, urllib.parse; "
+            "assert all(os.isatty(fd) for fd in (0, 1, 2)); "
+            "home = os.environ['HOME']; assert home == os.path.realpath(home) == os.getcwd(); "
+            "config = json.load(open(os.path.join(home, '.claude.json'))); "
+            "assert config['theme'] == 'dark'; "
+            "assert config['projects'][home]['hasTrustDialogAccepted']; "
+            "assert config['projects'][home]['hasCompletedProjectOnboarding']; "
+            "signal.signal(signal.SIGTERM, signal.SIG_IGN); "
+        )
+        request = (
+            "os.write(1, b'x' * 131072); "
+            "proxy = urllib.parse.urlsplit(os.environ['HTTP_PROXY']); "
+            "s = socket.create_connection((proxy.hostname, proxy.port)); "
+            "s.sendall(b'POST /v1/messages HTTP/1.1\\r\\nHost: localhost\\r\\nContent-Length: 2\\r\\n\\r\\n{}'); "
+            "assert b'200 OK' in s.recv(4096); s.close(); "
+        )
+        with tempfile.TemporaryDirectory() as cert_dir:
+            for mode, action, timed_out, count in (
+                ("capture", request + "time.sleep(30)", False, 1),
+                ("timeout", "time.sleep(30)", True, 0),
+                ("exit", "os.write(2, b'early exit'); raise SystemExit(7)", False, 0),
+            ):
+                with self.subTest(mode=mode):
+                    result = oc.capture_scenario(sys.executable, cert_dir, mode, ["-c", setup + action],
+                                                 use_pty=True, timeout=1)
+                    self.assertEqual(result["pty_mode"], "posix_pty")
+                    self.assertEqual(result["timed_out"], timed_out)
+                    self.assertEqual(result["messages_count"], count)
+                    if mode == "capture":
+                        self.assertLess(result["returncode"], 0)
+                        self.assertEqual(result["messages"][0]["http"]["path"], "/v1/messages")
+                    if mode == "exit":
+                        self.assertEqual(result["returncode"], 7)
+                        self.assertIn("early exit", result["stderr_tail"])
 
 
 if __name__ == "__main__":
