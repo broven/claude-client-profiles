@@ -22,8 +22,10 @@ Platforms captured: `darwin-arm64`, `linux-x64`, `win32-x64`
 
 ## 3. Primary Scenario (`cli_oauth_sonnet_stream`) HTTP Header & Body Diff
 
+- Built-in `tools` differs on `linux-x64` (vs `darwin-arm64`):
+  - extra on `linux-x64`: `['CronCreate', 'CronDelete', 'CronList', 'EnterWorktree', 'ExitWorktree', 'Monitor', 'NotebookEdit', 'SendMessage', 'TaskCreate', 'TaskGet', 'TaskList', 'TaskStop', 'TaskUpdate', 'WebSearch']`
 - Built-in `tools` differs on `win32-x64` (vs `darwin-arm64`):
-  - extra on `win32-x64`: `['Glob', 'Grep']`
+  - extra on `win32-x64`: `['CronCreate', 'CronDelete', 'CronList', 'EnterWorktree', 'ExitWorktree', 'Glob', 'Grep', 'Monitor', 'NotebookEdit', 'SendMessage', 'TaskCreate', 'TaskGet', 'TaskList', 'TaskStop', 'TaskUpdate', 'WebSearch']`
 - Wire header order & casing: **identical** across all platforms (`26` headers).
 - `anthropic-beta` ordered list: **identical** across all platforms (`12` betas).
 - JSON body top-level key order: **identical** across all platforms (`['model', 'messages', 'system', 'tools', 'metadata', 'max_tokens', 'thinking', 'context_management', 'output_config', 'diagnostics', 'stream']`).
@@ -43,6 +45,7 @@ Platforms captured: `darwin-arm64`, `linux-x64`, `win32-x64`
 | --- | --- | --- | --- |
 | `cli_apikey_firstparty` | 1 msgs (rc=0) | 1 msgs (rc=0) | 1 msgs (rc=0) |
 | `cli_oauth_1h_cache_thinking_disabled` | 1 msgs (rc=0) | 1 msgs (rc=0) | 1 msgs (rc=0) |
+| `cli_oauth_all_tools` | missing | 1 msgs (rc=0) | 1 msgs (rc=0) |
 | `cli_oauth_compact_and_post` | 4 msgs (rc=0) | 4 msgs (rc=0) | 4 msgs (rc=0) |
 | `cli_oauth_context_1m` | 1 msgs (rc=0) | 1 msgs (rc=0) | 1 msgs (rc=0) |
 | `cli_oauth_custom_base_url` | 1 msgs (rc=0) | 1 msgs (rc=0) | 1 msgs (rc=0) |
