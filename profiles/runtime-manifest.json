@@ -2,7 +2,7 @@
   "schema_version": 1,
   "clients": {
     "claude-agent-sdk-py": {
-      "latest_version": "0.2.202",
+      "latest_version": "0.2.204",
       "derived_min_compatible_version": null,
       "observed_oldest_compatible_version": "0.2.202",
       "breaking_boundaries": [],
@@ -155,11 +155,159 @@
               "header_order_matches_canonical": true
             }
           }
+        },
+        "0.2.204": {
+          "build_date": null,
+          "bun_version": "1.5.0",
+          "primary_scenario": "sdk_py_query_sonnet",
+          "software_triple": {
+            "user_agent_version": "2.1.357",
+            "user_agent_sample": "claude-cli/2.1.357 (external, sdk-py, agent-sdk/0.2.204)",
+            "stainless_package_version": "0.128.0",
+            "stainless_runtime_version": "v26.12.1",
+            "stainless_runtime": "node",
+            "stainless_lang": "js",
+            "stainless_timeout": "600"
+          },
+          "tls": {
+            "all_platforms_identical": true,
+            "canonical_ja4": "t13d1713h1_5b57614c22b0_cede769a2fb3",
+            "canonical_ja3_hash": "1523504b38f0fae0d881d4b6554aac1b",
+            "alpn_offered": [
+              "http/1.1"
+            ]
+          },
+          "header_order": [
+            "Accept",
+            "Authorization",
+            "Content-Type",
+            "User-Agent",
+            "X-Claude-Code-Session-Id",
+            "X-Stainless-Arch",
+            "X-Stainless-Lang",
+            "X-Stainless-OS",
+            "X-Stainless-Package-Version",
+            "X-Stainless-Retry-Count",
+            "X-Stainless-Runtime",
+            "X-Stainless-Runtime-Version",
+            "X-Stainless-Timeout",
+            "anthropic-beta",
+            "anthropic-dangerous-direct-browser-access",
+            "anthropic-version",
+            "x-app",
+            "x-claude-1p-request-class",
+            "x-claude-code-prompt-id",
+            "x-claude-code-request-class",
+            "x-claude-code-sandy-plover",
+            "x-client-request-id",
+            "Connection",
+            "Host",
+            "Accept-Encoding",
+            "Content-Length"
+          ],
+          "anthropic_beta_ordered": [
+            "claude-code-20250219",
+            "oauth-2025-04-20",
+            "interleaved-thinking-2025-05-14",
+            "context-management-2025-06-27",
+            "prompt-caching-scope-2026-01-05",
+            "tool-provenance-2026-10-26",
+            "thinking-token-count-2026-05-13",
+            "advanced-tool-use-2025-11-20",
+            "effort-2025-11-24",
+            "thinking-binding-controls-2026-08-01",
+            "thinking-display-updates-2026-08-18",
+            "extended-cache-ttl-2025-04-11",
+            "cache-diagnosis-2026-04-07"
+          ],
+          "safe_supplement_headers": {
+            "x-claude-code-request-class": "main"
+          },
+          "safe_conditional_betas": [
+            {
+              "beta": "thinking-binding-controls-2026-08-01",
+              "when": "thinking_enabled"
+            }
+          ],
+          "billing_header": {
+            "param_order": [
+              "cc_version",
+              "cc_entrypoint",
+              "cch",
+              "cc_prompt_id",
+              "cc_turn_origin",
+              "cc_prompt_index",
+              "cc_turn_index"
+            ],
+            "cc_version_shape": "2.1.357.<fp>",
+            "cc_entrypoint": "sdk-py",
+            "has_cch": true,
+            "cch_len": 5,
+            "extra_keys": [
+              "cc_prompt_id",
+              "cc_turn_origin",
+              "cc_prompt_index",
+              "cc_turn_index"
+            ]
+          },
+          "metadata_user_id_format": "json_string",
+          "metadata_user_id_keys": [
+            "device_id",
+            "account_uuid",
+            "session_id"
+          ],
+          "top_level_key_order": [
+            "model",
+            "messages",
+            "system",
+            "tools",
+            "metadata",
+            "max_tokens",
+            "thinking",
+            "context_management",
+            "output_config",
+            "diagnostics",
+            "stream"
+          ],
+          "builtin_tool_names": [
+            "Agent",
+            "Bash",
+            "DeferredToolPlaceholder",
+            "Edit",
+            "Glob",
+            "Grep",
+            "ListAgents",
+            "Read",
+            "ReportFindings",
+            "ScheduleWakeup",
+            "Skill",
+            "ToolSearch",
+            "Workflow",
+            "Write"
+          ],
+          "platforms": {
+            "linux-x64": {
+              "ja4": "t13d1713h1_5b57614c22b0_cede769a2fb3",
+              "ja3_hash": "1523504b38f0fae0d881d4b6554aac1b",
+              "bun_version": "1.5.0",
+              "stainless_os": "Linux",
+              "stainless_arch": "x64",
+              "header_order_matches_canonical": true
+            },
+            "win32-x64": {
+              "ja4": "t13d1713h1_5b57614c22b0_cede769a2fb3",
+              "ja3_hash": "1523504b38f0fae0d881d4b6554aac1b",
+              "bun_version": "1.5.0",
+              "stainless_os": "Windows",
+              "stainless_arch": "x64",
+              "header_order_matches_canonical": true
+            }
+          }
         }
       }
     },
     "claude-agent-sdk-ts": {
-      "latest_version": "0.3.355",
+      "latest_version": "0.3.357",
       "derived_min_compatible_version": null,
       "observed_oldest_compatible_version": "0.3.355",
       "breaking_boundaries": [],
@@ -303,6 +451,154 @@
               "stainless_arch": "arm64",
               "header_order_matches_canonical": true
             },
+            "linux-x64": {
+              "ja4": "t13d1713h1_5b57614c22b0_cede769a2fb3",
+              "ja3_hash": "1523504b38f0fae0d881d4b6554aac1b",
+              "bun_version": "1.5.0",
+              "stainless_os": "Linux",
+              "stainless_arch": "x64",
+              "header_order_matches_canonical": true
+            },
+            "win32-x64": {
+              "ja4": "t13d1713h1_5b57614c22b0_cede769a2fb3",
+              "ja3_hash": "1523504b38f0fae0d881d4b6554aac1b",
+              "bun_version": "1.5.0",
+              "stainless_os": "Windows",
+              "stainless_arch": "x64",
+              "header_order_matches_canonical": true
+            }
+          }
+        },
+        "0.3.357": {
+          "build_date": null,
+          "bun_version": "1.5.0",
+          "primary_scenario": "sdk_ts_query_sonnet",
+          "software_triple": {
+            "user_agent_version": "2.1.357",
+            "user_agent_sample": "claude-cli/2.1.357 (external, sdk-ts, agent-sdk/0.3.357)",
+            "stainless_package_version": "0.128.0",
+            "stainless_runtime_version": "v26.12.1",
+            "stainless_runtime": "node",
+            "stainless_lang": "js",
+            "stainless_timeout": "600"
+          },
+          "tls": {
+            "all_platforms_identical": true,
+            "canonical_ja4": "t13d1713h1_5b57614c22b0_cede769a2fb3",
+            "canonical_ja3_hash": "1523504b38f0fae0d881d4b6554aac1b",
+            "alpn_offered": [
+              "http/1.1"
+            ]
+          },
+          "header_order": [
+            "Accept",
+            "Authorization",
+            "Content-Type",
+            "User-Agent",
+            "X-Claude-Code-Session-Id",
+            "X-Stainless-Arch",
+            "X-Stainless-Lang",
+            "X-Stainless-OS",
+            "X-Stainless-Package-Version",
+            "X-Stainless-Retry-Count",
+            "X-Stainless-Runtime",
+            "X-Stainless-Runtime-Version",
+            "X-Stainless-Timeout",
+            "anthropic-beta",
+            "anthropic-dangerous-direct-browser-access",
+            "anthropic-version",
+            "x-app",
+            "x-claude-1p-request-class",
+            "x-claude-code-prompt-id",
+            "x-claude-code-request-class",
+            "x-claude-code-sandy-plover",
+            "x-client-request-id",
+            "Connection",
+            "Host",
+            "Accept-Encoding",
+            "Content-Length"
+          ],
+          "anthropic_beta_ordered": [
+            "claude-code-20250219",
+            "oauth-2025-04-20",
+            "interleaved-thinking-2025-05-14",
+            "context-management-2025-06-27",
+            "prompt-caching-scope-2026-01-05",
+            "tool-provenance-2026-10-26",
+            "thinking-token-count-2026-05-13",
+            "advanced-tool-use-2025-11-20",
+            "effort-2025-11-24",
+            "thinking-binding-controls-2026-08-01",
+            "thinking-display-updates-2026-08-18",
+            "extended-cache-ttl-2025-04-11",
+            "cache-diagnosis-2026-04-07"
+          ],
+          "safe_supplement_headers": {
+            "x-claude-code-request-class": "main"
+          },
+          "safe_conditional_betas": [
+            {
+              "beta": "thinking-binding-controls-2026-08-01",
+              "when": "thinking_enabled"
+            }
+          ],
+          "billing_header": {
+            "param_order": [
+              "cc_version",
+              "cc_entrypoint",
+              "cch",
+              "cc_prompt_id",
+              "cc_turn_origin",
+              "cc_prompt_index",
+              "cc_turn_index"
+            ],
+            "cc_version_shape": "2.1.357.<fp>",
+            "cc_entrypoint": "sdk-ts",
+            "has_cch": true,
+            "cch_len": 5,
+            "extra_keys": [
+              "cc_prompt_id",
+              "cc_turn_origin",
+              "cc_prompt_index",
+              "cc_turn_index"
+            ]
+          },
+          "metadata_user_id_format": "json_string",
+          "metadata_user_id_keys": [
+            "device_id",
+            "account_uuid",
+            "session_id"
+          ],
+          "top_level_key_order": [
+            "model",
+            "messages",
+            "system",
+            "tools",
+            "metadata",
+            "max_tokens",
+            "thinking",
+            "context_management",
+            "output_config",
+            "diagnostics",
+            "stream"
+          ],
+          "builtin_tool_names": [
+            "Agent",
+            "Bash",
+            "DeferredToolPlaceholder",
+            "Edit",
+            "Glob",
+            "Grep",
+            "ListAgents",
+            "Read",
+            "ReportFindings",
+            "ScheduleWakeup",
+            "Skill",
+            "ToolSearch",
+            "Workflow",
+            "Write"
+          ],
+          "platforms": {
             "linux-x64": {
               "ja4": "t13d1713h1_5b57614c22b0_cede769a2fb3",
               "ja3_hash": "1523504b38f0fae0d881d4b6554aac1b",
