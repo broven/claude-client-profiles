@@ -910,7 +910,46 @@
       "derived_min_compatible_version": null,
       "observed_oldest_compatible_version": "2.1.355",
       "breaking_boundaries": [],
-      "breaking_candidates": [],
+      "breaking_candidates": [
+        {
+          "from_version": "2.1.355",
+          "to_version": "2.1.357",
+          "tier": "needs_review",
+          "kind": "betas_added",
+          "items": [
+            "thinking-display-updates-2026-08-18"
+          ]
+        },
+        {
+          "from_version": "2.1.355",
+          "to_version": "2.1.357",
+          "tier": "needs_review",
+          "kind": "system_shape_changed",
+          "items": [
+            "block[1].text_prefix: You are a Claude agent, built on Anthropic's Claude Agent SDK. -> You are Claude Code, Anthropic's official CLI for Claude."
+          ]
+        },
+        {
+          "from_version": "2.1.355",
+          "to_version": "2.1.357",
+          "tier": "needs_review",
+          "kind": "nested_body_shape_changed",
+          "items": [
+            "thinking: {'type': 'adaptive', 'display': 'omitted'} -> {'type': 'adaptive', 'display': 'updates'}"
+          ]
+        },
+        {
+          "from_version": "2.1.355",
+          "to_version": "2.1.357",
+          "tier": "needs_review",
+          "kind": "secondary_scenario_signals_changed",
+          "items": [
+            "cli_oauth_compact_and_post.extra_betas_removed: ['thinking-display-updates-2026-08-18']",
+            "cli_oauth_multimodal_image.extra_betas_removed: ['thinking-display-updates-2026-08-18']",
+            "cli_oauth_sdk_stream_json.extra_betas_removed: ['thinking-display-updates-2026-08-18']"
+          ]
+        }
+      ],
       "runtime_changes": [],
       "versions": {
         "2.1.355": {
@@ -1232,10 +1271,10 @@
         "2.1.357": {
           "build_date": "2026-12-23T01:54:29Z",
           "bun_version": "1.5.0",
-          "primary_scenario": "cli_oauth_sonnet_stream",
+          "primary_scenario": "cli_interactive_sonnet_stream",
           "software_triple": {
             "user_agent_version": "2.1.357",
-            "user_agent_sample": "claude-cli/2.1.357 (external, sdk-cli)",
+            "user_agent_sample": "claude-cli/2.1.357 (external, cli)",
             "stainless_package_version": "0.128.0",
             "stainless_runtime_version": "v26.12.1",
             "stainless_runtime": "node",
@@ -1289,6 +1328,7 @@
             "advanced-tool-use-2025-11-20",
             "effort-2025-11-24",
             "thinking-binding-controls-2026-08-01",
+            "thinking-display-updates-2026-08-18",
             "extended-cache-ttl-2025-04-11",
             "cache-diagnosis-2026-04-07"
           ],
@@ -1312,7 +1352,7 @@
               "cc_turn_index"
             ],
             "cc_version_shape": "2.1.357.<fp>",
-            "cc_entrypoint": "sdk-cli",
+            "cc_entrypoint": "cli",
             "has_cch": true,
             "cch_len": 5,
             "extra_keys": [
@@ -1343,17 +1383,21 @@
           ],
           "builtin_tool_names": [
             "Agent",
+            "AskUserQuestion",
             "Bash",
             "CronCreate",
             "CronDelete",
             "CronList",
             "DeferredToolPlaceholder",
             "Edit",
+            "EnterPlanMode",
             "EnterWorktree",
+            "ExitPlanMode",
             "ExitWorktree",
             "Glob",
             "Grep",
             "ListAgents",
+            "McpTaskCheck",
             "Monitor",
             "NotebookEdit",
             "Read",
@@ -1403,7 +1447,7 @@
                   "text"
                 ],
                 "cache_control": null,
-                "text_prefix": "You are a Claude agent, built on Anthropic's Claude Agent SDK."
+                "text_prefix": "You are Claude Code, Anthropic's official CLI for Claude."
               },
               {
                 "is_billing_header": false,
@@ -1437,7 +1481,7 @@
           "nested_body_shapes": {
             "thinking": {
               "type": "adaptive",
-              "display": "omitted"
+              "display": "updates"
             },
             "output_config": {
               "effort": "high"
@@ -1453,7 +1497,9 @@
             "CronCreate",
             "CronDelete",
             "CronList",
+            "EnterPlanMode",
             "EnterWorktree",
+            "ExitPlanMode",
             "ExitWorktree",
             "Monitor",
             "NotebookEdit",
@@ -1486,6 +1532,22 @@
               "required": [
                 "description",
                 "prompt"
+              ]
+            },
+            "AskUserQuestion": {
+              "top_keys": [
+                "description",
+                "input_schema",
+                "name"
+              ],
+              "input_properties": [
+                "annotations",
+                "answers",
+                "metadata",
+                "questions"
+              ],
+              "required": [
+                "questions"
               ]
             },
             "Bash": {
@@ -1572,6 +1634,15 @@
                 "old_string"
               ]
             },
+            "EnterPlanMode": {
+              "top_keys": [
+                "description",
+                "input_schema",
+                "name"
+              ],
+              "input_properties": [],
+              "required": []
+            },
             "EnterWorktree": {
               "top_keys": [
                 "description",
@@ -1581,6 +1652,17 @@
               "input_properties": [
                 "name",
                 "path"
+              ],
+              "required": []
+            },
+            "ExitPlanMode": {
+              "top_keys": [
+                "description",
+                "input_schema",
+                "name"
+              ],
+              "input_properties": [
+                "allowedPrompts"
               ],
               "required": []
             },
@@ -1651,6 +1733,19 @@
                 "q"
               ],
               "required": []
+            },
+            "McpTaskCheck": {
+              "top_keys": [
+                "description",
+                "input_schema",
+                "name"
+              ],
+              "input_properties": [
+                "task_id"
+              ],
+              "required": [
+                "task_id"
+              ]
             },
             "Monitor": {
               "top_keys": [
@@ -1917,20 +2012,19 @@
                 "cyber-verification-status-2026-10-26"
               ]
             },
+            "cli_interactive_all_tools": {},
             "cli_oauth_1h_cache_thinking_disabled": {
               "extra_body_keys": [
                 "temperature"
               ]
             },
+            "cli_oauth_all_tools": {},
             "cli_oauth_compact_and_post": {
               "extra_headers": [
                 "x-cc-compaction-request",
                 "x-cc-context-compacted",
                 "x-claude-code-compaction",
                 "x-claude-code-context-compacted"
-              ],
-              "extra_betas": [
-                "thinking-display-updates-2026-08-18"
               ],
               "diagnostics_non_null_types": {
                 "previous_message_id": "str"
@@ -1943,11 +2037,7 @@
             },
             "cli_oauth_custom_base_url": {},
             "cli_oauth_haiku_no_tools": {},
-            "cli_oauth_multimodal_image": {
-              "extra_betas": [
-                "thinking-display-updates-2026-08-18"
-              ]
-            },
+            "cli_oauth_multimodal_image": {},
             "cli_oauth_multiturn_tool": {
               "extra_headers": [
                 "x-claude-code-prev-tool-durations"
@@ -1957,11 +2047,8 @@
               }
             },
             "cli_oauth_opus_thinking_effort": {},
-            "cli_oauth_sdk_stream_json": {
-              "extra_betas": [
-                "thinking-display-updates-2026-08-18"
-              ]
-            },
+            "cli_oauth_sdk_stream_json": {},
+            "cli_oauth_sonnet_stream": {},
             "cli_oauth_subagent_blocking": {
               "extra_headers": [
                 "x-claude-code-agent-id",
@@ -1987,7 +2074,9 @@
           },
           "other_endpoints_seen": [
             "GET /api/claude_code/policy_limits",
-            "GET /api/claude_code/settings"
+            "GET /api/claude_code/settings",
+            "GET /claude-code-releases/plugins/claude-plugins-official/%7B%7D.zip",
+            "GET /claude-code-releases/plugins/claude-plugins-official/latest"
           ],
           "platforms": {
             "darwin-arm64": {
