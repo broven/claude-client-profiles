@@ -36,6 +36,7 @@ Platforms captured: `linux-x64`, `win32-x64`
 
 | Scenario | `linux-x64` | `win32-x64` |
 | --- | --- | --- |
+| `sdk_py_query_all_tools` | 1 msgs (rc=0) | 1 msgs (rc=0) |
 | `sdk_py_query_apikey` | 1 msgs (rc=0) | 1 msgs (rc=0) |
 | `sdk_py_query_haiku_no_tools` | 1 msgs (rc=0) | 1 msgs (rc=0) |
 | `sdk_py_query_sonnet` | 1 msgs (rc=0) | 1 msgs (rc=0) |

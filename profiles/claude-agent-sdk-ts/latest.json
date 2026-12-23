@@ -3,6 +3,7 @@
   "client": "claude-agent-sdk-ts",
   "latest_version": "0.3.357",
   "platforms": {
+    "darwin-arm64": "profiles/claude-agent-sdk-ts/0.3.357/darwin-arm64.json",
     "linux-x64": "profiles/claude-agent-sdk-ts/0.3.357/linux-x64.json",
     "win32-x64": "profiles/claude-agent-sdk-ts/0.3.357/win32-x64.json"
   },
