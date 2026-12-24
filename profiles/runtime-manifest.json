@@ -890,6 +890,14 @@
             "api.anthropic.com:/api/claude_code/settings"
           ],
           "platforms": {
+            "darwin-arm64": {
+              "ja4": "t13d1713h1_5b57614c22b0_cede769a2fb3",
+              "ja3_hash": "1523504b38f0fae0d881d4b6554aac1b",
+              "bun_version": "1.5.0",
+              "stainless_os": "MacOS",
+              "stainless_arch": "arm64",
+              "header_order_matches_canonical": true
+            },
             "linux-x64": {
               "ja4": "t13d1713h1_5b57614c22b0_cede769a2fb3",
               "ja3_hash": "1523504b38f0fae0d881d4b6554aac1b",
@@ -911,7 +919,7 @@
       }
     },
     "claude-agent-sdk-ts": {
-      "latest_version": "0.3.357",
+      "latest_version": "0.3.358",
       "derived_min_compatible_version": null,
       "observed_oldest_compatible_version": "0.3.355",
       "breaking_boundaries": [],
@@ -1815,6 +1823,686 @@
               "stainless_arch": "arm64",
               "header_order_matches_canonical": true
             },
+            "linux-x64": {
+              "ja4": "t13d1713h1_5b57614c22b0_cede769a2fb3",
+              "ja3_hash": "1523504b38f0fae0d881d4b6554aac1b",
+              "bun_version": "1.5.0",
+              "stainless_os": "Linux",
+              "stainless_arch": "x64",
+              "header_order_matches_canonical": true
+            },
+            "win32-x64": {
+              "ja4": "t13d1713h1_5b57614c22b0_cede769a2fb3",
+              "ja3_hash": "1523504b38f0fae0d881d4b6554aac1b",
+              "bun_version": "1.5.0",
+              "stainless_os": "Windows",
+              "stainless_arch": "x64",
+              "header_order_matches_canonical": true
+            }
+          }
+        },
+        "0.3.358": {
+          "build_date": null,
+          "bun_version": "1.5.0",
+          "primary_scenario": "sdk_ts_query_sonnet",
+          "software_triple": {
+            "user_agent_version": "2.1.358",
+            "user_agent_sample": "claude-cli/2.1.358 (external, sdk-ts, agent-sdk/0.3.358)",
+            "stainless_package_version": "0.128.0",
+            "stainless_runtime_version": "v26.12.1",
+            "stainless_runtime": "node",
+            "stainless_lang": "js",
+            "stainless_timeout": "600"
+          },
+          "tls": {
+            "all_platforms_identical": true,
+            "canonical_ja4": "t13d1713h1_5b57614c22b0_cede769a2fb3",
+            "canonical_ja3_hash": "1523504b38f0fae0d881d4b6554aac1b",
+            "alpn_offered": [
+              "http/1.1"
+            ]
+          },
+          "header_order": [
+            "Accept",
+            "Authorization",
+            "Content-Type",
+            "User-Agent",
+            "X-Claude-Code-Session-Id",
+            "X-Stainless-Arch",
+            "X-Stainless-Lang",
+            "X-Stainless-OS",
+            "X-Stainless-Package-Version",
+            "X-Stainless-Retry-Count",
+            "X-Stainless-Runtime",
+            "X-Stainless-Runtime-Version",
+            "X-Stainless-Timeout",
+            "anthropic-beta",
+            "anthropic-dangerous-direct-browser-access",
+            "anthropic-version",
+            "x-app",
+            "x-claude-1p-request-class",
+            "x-claude-code-prompt-id",
+            "x-claude-code-request-class",
+            "x-claude-code-sandy-plover",
+            "x-client-request-id",
+            "Connection",
+            "Host",
+            "Accept-Encoding",
+            "Content-Length"
+          ],
+          "anthropic_beta_ordered": [
+            "claude-code-20250219",
+            "oauth-2025-04-20",
+            "interleaved-thinking-2025-05-14",
+            "context-management-2025-06-27",
+            "prompt-caching-scope-2026-01-05",
+            "tool-provenance-2026-10-26",
+            "thinking-token-count-2026-05-13",
+            "advanced-tool-use-2025-11-20",
+            "effort-2025-11-24",
+            "thinking-binding-controls-2026-08-01",
+            "thinking-display-updates-2026-08-18",
+            "extended-cache-ttl-2025-04-11",
+            "cache-diagnosis-2026-04-07"
+          ],
+          "safe_supplement_headers": {
+            "x-claude-code-request-class": "main"
+          },
+          "safe_conditional_betas": [
+            {
+              "beta": "thinking-binding-controls-2026-08-01",
+              "when": "thinking_enabled"
+            }
+          ],
+          "billing_header": {
+            "param_order": [
+              "cc_version",
+              "cc_entrypoint",
+              "cch",
+              "cc_prompt_id",
+              "cc_turn_origin",
+              "cc_prompt_index",
+              "cc_turn_index"
+            ],
+            "cc_version_shape": "2.1.358.<fp>",
+            "cc_entrypoint": "sdk-ts",
+            "has_cch": true,
+            "cch_len": 5,
+            "extra_keys": [
+              "cc_prompt_id",
+              "cc_turn_origin",
+              "cc_prompt_index",
+              "cc_turn_index"
+            ]
+          },
+          "metadata_user_id_format": "json_string",
+          "metadata_user_id_keys": [
+            "device_id",
+            "account_uuid",
+            "session_id"
+          ],
+          "top_level_key_order": [
+            "model",
+            "messages",
+            "system",
+            "tools",
+            "metadata",
+            "max_tokens",
+            "thinking",
+            "context_management",
+            "output_config",
+            "diagnostics",
+            "stream"
+          ],
+          "builtin_tool_names": [
+            "Agent",
+            "Bash",
+            "CronCreate",
+            "CronDelete",
+            "CronList",
+            "DeferredToolPlaceholder",
+            "Edit",
+            "EnterWorktree",
+            "ExitWorktree",
+            "Glob",
+            "Grep",
+            "ListAgents",
+            "Monitor",
+            "NotebookEdit",
+            "Read",
+            "ReportFindings",
+            "ScheduleWakeup",
+            "SendMessage",
+            "Skill",
+            "TaskCreate",
+            "TaskGet",
+            "TaskList",
+            "TaskStop",
+            "TaskUpdate",
+            "ToolSearch",
+            "WebSearch",
+            "Workflow",
+            "Write"
+          ],
+          "static_headers": {
+            "accept": "application/json",
+            "accept-encoding": "gzip, deflate, br, zstd",
+            "anthropic-dangerous-direct-browser-access": "true",
+            "anthropic-version": "2023-06-01",
+            "connection": "keep-alive",
+            "content-type": "application/json",
+            "x-app": "cli",
+            "x-claude-1p-request-class": "main",
+            "x-claude-code-request-class": "main",
+            "x-claude-code-sandy-plover": "[]"
+          },
+          "system_shape": {
+            "type": "array",
+            "block_count": 2,
+            "blocks": [
+              {
+                "is_billing_header": true,
+                "keys": [
+                  "type",
+                  "text"
+                ],
+                "cache_control": null
+              },
+              {
+                "is_billing_header": false,
+                "keys": [
+                  "type",
+                  "text",
+                  "cache_control"
+                ],
+                "cache_control": {
+                  "type": "ephemeral",
+                  "ttl": "1h"
+                },
+                "text_prefix": "You are a Claude agent, built on Anthropic's Claude Agent SDK."
+              }
+            ]
+          },
+          "nested_body_shapes": {
+            "thinking": {
+              "type": "adaptive",
+              "display": "updates"
+            },
+            "output_config": {
+              "effort": "high"
+            },
+            "context_management_edits": [
+              "clear_thinking_20251015"
+            ],
+            "diagnostics_keys": [
+              "previous_message_id"
+            ]
+          },
+          "deferred_tool_names": [
+            "CronCreate",
+            "CronDelete",
+            "CronList",
+            "EnterWorktree",
+            "ExitWorktree",
+            "Monitor",
+            "NotebookEdit",
+            "SendMessage",
+            "TaskCreate",
+            "TaskGet",
+            "TaskList",
+            "TaskStop",
+            "TaskUpdate",
+            "WebFetch",
+            "WebSearch"
+          ],
+          "builtin_tool_schemas": {
+            "Agent": {
+              "top_keys": [
+                "description",
+                "input_schema",
+                "name"
+              ],
+              "input_properties": [
+                "description",
+                "effort",
+                "isolation",
+                "model",
+                "prompt",
+                "run_in_background",
+                "subagent_type"
+              ],
+              "required": [
+                "description",
+                "prompt"
+              ]
+            },
+            "Bash": {
+              "top_keys": [
+                "description",
+                "input_schema",
+                "name"
+              ],
+              "input_properties": [
+                "command",
+                "dangerouslyDisableSandbox",
+                "description",
+                "run_in_background",
+                "timeout"
+              ],
+              "required": [
+                "command"
+              ]
+            },
+            "CronCreate": {
+              "top_keys": [
+                "description",
+                "input_schema",
+                "name"
+              ],
+              "input_properties": [
+                "cron",
+                "durable",
+                "prompt",
+                "recurring"
+              ],
+              "required": [
+                "cron",
+                "prompt"
+              ]
+            },
+            "CronDelete": {
+              "top_keys": [
+                "description",
+                "input_schema",
+                "name"
+              ],
+              "input_properties": [
+                "id"
+              ],
+              "required": [
+                "id"
+              ]
+            },
+            "CronList": {
+              "top_keys": [
+                "description",
+                "input_schema",
+                "name"
+              ],
+              "input_properties": [],
+              "required": []
+            },
+            "DeferredToolPlaceholder": {
+              "top_keys": [
+                "defer_loading",
+                "description",
+                "input_schema",
+                "name"
+              ],
+              "input_properties": [],
+              "required": []
+            },
+            "Edit": {
+              "top_keys": [
+                "description",
+                "input_schema",
+                "name"
+              ],
+              "input_properties": [
+                "file_path",
+                "new_string",
+                "old_string",
+                "replace_all"
+              ],
+              "required": [
+                "file_path",
+                "new_string",
+                "old_string"
+              ]
+            },
+            "EnterWorktree": {
+              "top_keys": [
+                "description",
+                "input_schema",
+                "name"
+              ],
+              "input_properties": [
+                "name",
+                "path"
+              ],
+              "required": []
+            },
+            "ExitWorktree": {
+              "top_keys": [
+                "description",
+                "input_schema",
+                "name"
+              ],
+              "input_properties": [
+                "action",
+                "discard_changes"
+              ],
+              "required": [
+                "action"
+              ]
+            },
+            "Glob": {
+              "top_keys": [
+                "description",
+                "input_schema",
+                "name"
+              ],
+              "input_properties": [
+                "path",
+                "pattern"
+              ],
+              "required": [
+                "pattern"
+              ]
+            },
+            "Grep": {
+              "top_keys": [
+                "description",
+                "input_schema",
+                "name"
+              ],
+              "input_properties": [
+                "-A",
+                "-B",
+                "-C",
+                "-i",
+                "-n",
+                "-o",
+                "context",
+                "glob",
+                "head_limit",
+                "multiline",
+                "offset",
+                "output_mode",
+                "path",
+                "pattern",
+                "type"
+              ],
+              "required": [
+                "pattern"
+              ]
+            },
+            "ListAgents": {
+              "top_keys": [
+                "description",
+                "input_schema",
+                "name"
+              ],
+              "input_properties": [
+                "channel",
+                "cursor",
+                "q"
+              ],
+              "required": []
+            },
+            "Monitor": {
+              "top_keys": [
+                "description",
+                "input_schema",
+                "name"
+              ],
+              "input_properties": [
+                "command",
+                "description",
+                "timeout_ms",
+                "ws"
+              ],
+              "required": [
+                "description",
+                "timeout_ms"
+              ]
+            },
+            "NotebookEdit": {
+              "top_keys": [
+                "description",
+                "input_schema",
+                "name"
+              ],
+              "input_properties": [
+                "cell_id",
+                "cell_type",
+                "edit_mode",
+                "new_source",
+                "notebook_path"
+              ],
+              "required": [
+                "new_source",
+                "notebook_path"
+              ]
+            },
+            "Read": {
+              "top_keys": [
+                "description",
+                "input_schema",
+                "name"
+              ],
+              "input_properties": [
+                "allow_large",
+                "file_path",
+                "limit",
+                "offset",
+                "pages"
+              ],
+              "required": [
+                "file_path"
+              ]
+            },
+            "ReportFindings": {
+              "top_keys": [
+                "description",
+                "input_schema",
+                "name"
+              ],
+              "input_properties": [
+                "findings",
+                "level"
+              ],
+              "required": [
+                "findings"
+              ]
+            },
+            "ScheduleWakeup": {
+              "top_keys": [
+                "description",
+                "input_schema",
+                "name"
+              ],
+              "input_properties": [
+                "delaySeconds",
+                "noop",
+                "prompt",
+                "reason",
+                "stop"
+              ],
+              "required": []
+            },
+            "SendMessage": {
+              "top_keys": [
+                "description",
+                "input_schema",
+                "name"
+              ],
+              "input_properties": [
+                "message",
+                "notify_when_idle",
+                "summary",
+                "to"
+              ],
+              "required": [
+                "message",
+                "to"
+              ]
+            },
+            "Skill": {
+              "top_keys": [
+                "description",
+                "input_schema",
+                "name"
+              ],
+              "input_properties": [
+                "args",
+                "skill"
+              ],
+              "required": [
+                "skill"
+              ]
+            },
+            "TaskCreate": {
+              "top_keys": [
+                "description",
+                "input_schema",
+                "name"
+              ],
+              "input_properties": [
+                "activeForm",
+                "description",
+                "metadata",
+                "subject"
+              ],
+              "required": [
+                "description",
+                "subject"
+              ]
+            },
+            "TaskGet": {
+              "top_keys": [
+                "description",
+                "input_schema",
+                "name"
+              ],
+              "input_properties": [
+                "taskId"
+              ],
+              "required": [
+                "taskId"
+              ]
+            },
+            "TaskList": {
+              "top_keys": [
+                "description",
+                "input_schema",
+                "name"
+              ],
+              "input_properties": [],
+              "required": []
+            },
+            "TaskStop": {
+              "top_keys": [
+                "description",
+                "input_schema",
+                "name"
+              ],
+              "input_properties": [
+                "shell_id",
+                "task_id"
+              ],
+              "required": []
+            },
+            "TaskUpdate": {
+              "top_keys": [
+                "description",
+                "input_schema",
+                "name"
+              ],
+              "input_properties": [
+                "activeForm",
+                "addBlockedBy",
+                "addBlocks",
+                "description",
+                "metadata",
+                "owner",
+                "status",
+                "subject",
+                "taskId"
+              ],
+              "required": [
+                "taskId"
+              ]
+            },
+            "ToolSearch": {
+              "top_keys": [
+                "description",
+                "input_schema",
+                "name"
+              ],
+              "input_properties": [
+                "max_results",
+                "query"
+              ],
+              "required": [
+                "query"
+              ]
+            },
+            "WebSearch": {
+              "top_keys": [
+                "description",
+                "input_schema",
+                "name"
+              ],
+              "input_properties": [
+                "allowed_domains",
+                "blocked_domains",
+                "query"
+              ],
+              "required": [
+                "query"
+              ]
+            },
+            "Workflow": {
+              "top_keys": [
+                "description",
+                "input_schema",
+                "name"
+              ],
+              "input_properties": [
+                "args",
+                "description",
+                "name",
+                "resumeFromRunId",
+                "script",
+                "scriptPath",
+                "title"
+              ],
+              "required": []
+            },
+            "Write": {
+              "top_keys": [
+                "description",
+                "input_schema",
+                "name"
+              ],
+              "input_properties": [
+                "content",
+                "file_path"
+              ],
+              "required": [
+                "content",
+                "file_path"
+              ]
+            }
+          },
+          "secondary_scenarios": {
+            "sdk_ts_query_all_tools": {},
+            "sdk_ts_query_apikey": {
+              "extra_headers": [
+                "x-api-key"
+              ],
+              "extra_betas": [
+                "cyber-verification-status-2026-10-26"
+              ]
+            },
+            "sdk_ts_query_haiku_no_tools": {}
+          },
+          "other_endpoints_seen": [
+            "api.anthropic.com:/api/claude_code/policy_limits",
+            "api.anthropic.com:/api/claude_code/settings"
+          ],
+          "platforms": {
             "linux-x64": {
               "ja4": "t13d1713h1_5b57614c22b0_cede769a2fb3",
               "ja3_hash": "1523504b38f0fae0d881d4b6554aac1b",
