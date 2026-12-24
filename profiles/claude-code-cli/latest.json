@@ -3,6 +3,7 @@
   "client": "claude-code-cli",
   "latest_version": "2.1.358",
   "platforms": {
+    "darwin-arm64": "profiles/claude-code-cli/2.1.358/darwin-arm64.json",
     "linux-x64": "profiles/claude-code-cli/2.1.358/linux-x64.json",
     "win32-x64": "profiles/claude-code-cli/2.1.358/win32-x64.json"
   },

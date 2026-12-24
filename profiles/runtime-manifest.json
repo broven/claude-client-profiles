@@ -4820,6 +4820,14 @@
             "GET /claude-code-releases/plugins/claude-plugins-official/latest"
           ],
           "platforms": {
+            "darwin-arm64": {
+              "ja4": "t13d1713h1_5b57614c22b0_cede769a2fb3",
+              "ja3_hash": "1523504b38f0fae0d881d4b6554aac1b",
+              "bun_version": "1.5.0",
+              "stainless_os": "MacOS",
+              "stainless_arch": "arm64",
+              "header_order_matches_canonical": true
+            },
             "linux-x64": {
               "ja4": "t13d1713h1_5b57614c22b0_cede769a2fb3",
               "ja3_hash": "1523504b38f0fae0d881d4b6554aac1b",
