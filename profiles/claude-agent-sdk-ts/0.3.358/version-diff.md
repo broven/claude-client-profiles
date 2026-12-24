@@ -1,4 +1,4 @@
-# Claude Agent SDK (TypeScript) `0.3.357` → `0.3.358` (`linux-x64`) Diff
+# Claude Agent SDK (TypeScript) `0.3.357` → `0.3.358` (`darwin-arm64`) Diff
 
 ## TLS `ClientHello`
 

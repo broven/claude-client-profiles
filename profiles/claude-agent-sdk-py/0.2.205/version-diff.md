@@ -1,4 +1,4 @@
-# Claude Agent SDK (Python) `0.2.204` → `0.2.205` (`linux-x64`) Diff
+# Claude Agent SDK (Python) `0.2.204` → `0.2.205` (`darwin-arm64`) Diff
 
 ## TLS `ClientHello`
 

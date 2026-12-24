@@ -3,6 +3,7 @@
   "client": "claude-agent-sdk-py",
   "latest_version": "0.2.205",
   "platforms": {
+    "darwin-arm64": "profiles/claude-agent-sdk-py/0.2.205/darwin-arm64.json",
     "linux-x64": "profiles/claude-agent-sdk-py/0.2.205/linux-x64.json",
     "win32-x64": "profiles/claude-agent-sdk-py/0.2.205/win32-x64.json"
   },
