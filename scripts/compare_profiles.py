@@ -287,8 +287,8 @@ def extract_nested_body_shapes(body_shape: dict) -> dict:
     }
 
 
-def extract_custom_endpoint_profile(profile: dict) -> dict | None:
-    for scenario_id in CUSTOM_ENDPOINT_SCENARIOS:
+def extract_custom_endpoint_profile(profile: dict, scenarios=CUSTOM_ENDPOINT_SCENARIOS) -> dict | None:
+    for scenario_id in scenarios:
         scenario = (profile.get("scenarios") or {}).get(scenario_id) or {}
         for msg in scenario.get("messages") or []:
             http = msg.get("http") or {}
@@ -308,6 +308,18 @@ def extract_custom_endpoint_profile(profile: dict) -> dict | None:
                 "nested_body_shapes": extract_nested_body_shapes(body),
                 "top_level_key_order": body.get("top_level_key_order") or [],
             }
+    return None
+
+
+def _select_custom_endpoint_profile(profiles: dict[str, dict], ref_plat: str) -> dict | None:
+    """Pick the highest-priority custom_endpoint scenario available across platforms,
+    preferring ref_plat when tied so partial platform backfills never downgrade the scenario."""
+    order = [ref_plat] + [p for p in sorted(profiles.keys()) if p != ref_plat]
+    for scenario_id in CUSTOM_ENDPOINT_SCENARIOS:
+        for plat in order:
+            entry = extract_custom_endpoint_profile(profiles[plat], scenarios=(scenario_id,))
+            if entry is not None:
+                return entry
     return None
 
 
@@ -847,7 +859,7 @@ def extract_version_manifest_entry(
         "other_endpoints_seen": extract_other_endpoints(profiles),
         "platforms": plat_entries,
     }
-    custom_ep = extract_custom_endpoint_profile(ref_prof)
+    custom_ep = _select_custom_endpoint_profile(profiles, ref_plat)
     if custom_ep is not None:
         entry["access_profiles"] = {
             "direct_oauth": {"scenario": primary},
@@ -896,6 +908,9 @@ def _secondary_signal_changes(prev: dict, cur: dict, fields) -> list[str]:
 
 def _custom_endpoint_profile_changes(prev: dict | None, cur: dict | None) -> list[str]:
     if not isinstance(prev, dict) or not isinstance(cur, dict):
+        return []
+    p_sc, c_sc = prev.get("scenario"), cur.get("scenario")
+    if p_sc and c_sc and p_sc != c_sc:
         return []
     changes = []
     for field in ("header_order", "anthropic_beta_ordered", "metadata_user_id_keys", "top_level_key_order"):

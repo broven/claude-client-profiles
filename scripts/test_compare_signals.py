@@ -317,12 +317,25 @@ class CompareSignalsTests(unittest.TestCase):
                     self.assertTrue(new_fields <= entry.keys())
         versions = manifest["clients"]["claude-code-cli"]["versions"]
         self.assertTrue({"2.1.355", "2.1.357"} <= versions.keys())
-        for version in ("2.1.355", "2.1.357"):
+        expected_custom_scenarios = {
+            "2.1.355": "cli_oauth_custom_base_url",
+            "2.1.357": "cli_interactive_custom_base_url",
+            "2.1.358": "cli_interactive_custom_base_url",
+        }
+        for version, expected_sc in expected_custom_scenarios.items():
+            if version not in versions:
+                continue
             with self.subTest(version=version):
                 access = versions[version]["access_profiles"]
                 self.assertEqual(access["direct_oauth"]["scenario"], versions[version]["primary_scenario"])
-                self.assertEqual(access["custom_endpoint"]["scenario"], "cli_oauth_custom_base_url")
+                self.assertEqual(access["custom_endpoint"]["scenario"], expected_sc)
                 self.assertTrue(access["custom_endpoint"]["header_order"])
+        # 2.1.357 -> 2.1.358 should not emit a false-positive custom_endpoint_profile_changed
+        self.assertFalse(any(
+            c.get("from_version") == "2.1.357" and c.get("to_version") == "2.1.358"
+            and c.get("kind") == "custom_endpoint_profile_changed"
+            for c in manifest["clients"]["claude-code-cli"]["breaking_candidates"]
+        ))
 
     def test_cli_primary_scenario_preference_and_legacy_fallback(self):
         preferred = "cli_interactive_sonnet_stream"
@@ -480,6 +493,38 @@ class CompareSignalsTests(unittest.TestCase):
         self.assertEqual(entry["static_headers"], {"accept": "json"})
         self.assertEqual(entry["other_endpoints_seen"], ["GET /health"])
 
+
+    def test_custom_endpoint_prefers_interactive_platform_and_skips_cross_scenario_diff(self):
+        interactive, legacy = "cli_interactive_custom_base_url", "cli_oauth_custom_base_url"
+        msg_legacy = message([["Accept", "json"]], ["base"], ["model"],
+                             system={"type": "array", "blocks": [{"text_prefix": "sdk-prefix", "cache_control": None}]})
+        msg_legacy["http"]["path"] = "/v1/messages"
+        msg_inter = message([["Accept", "json"]], ["base", "afk-mode-2026-01-31"], ["model", "safeguards"],
+                            system={"type": "array", "blocks": [{"text_prefix": "cli-prefix", "cache_control": None}]})
+        msg_inter["http"]["path"] = "/v1/messages"
+
+        # When darwin-arm64 only has the legacy scenario while linux-x64 has the interactive one,
+        # extract_version_manifest_entry must pick the interactive custom_endpoint scenario.
+        darwin_old = profile(message([], [], []))
+        darwin_old["scenarios"][legacy] = {"messages": [msg_legacy]}
+        linux_new = profile(message([], [], []))
+        linux_new["scenarios"][interactive] = {"messages": [msg_inter]}
+        linux_new["scenarios"][legacy] = {"messages": [msg_legacy]}
+
+        entry = cp.extract_version_manifest_entry(
+            "claude-code-cli", "2.1.357", {"darwin-arm64": darwin_old, "linux-x64": linux_new}
+        )
+        self.assertEqual(entry["access_profiles"]["custom_endpoint"]["scenario"], interactive)
+        self.assertIn("safeguards", entry["access_profiles"]["custom_endpoint"]["top_level_key_order"])
+
+        # Cross-scenario comparisons (legacy vs interactive) must not emit false-positive drift.
+        prev_legacy = {"access_profiles": {"custom_endpoint": cp.extract_custom_endpoint_profile(darwin_old)}}
+        cur_inter = {"access_profiles": {"custom_endpoint": cp.extract_custom_endpoint_profile(linux_new)}}
+        res = cp.detect_version_boundaries({"2.1.357": prev_legacy, "2.1.358": cur_inter})
+        self.assertEqual(res["breaking_candidates"], [])
+
+        md = cp.build_version_diff_markdown("2.1.357", "2.1.358", darwin_old, linux_new, "darwin-arm64")
+        self.assertNotIn("## Custom Endpoint Profile", md)
 
 if __name__ == "__main__":
     unittest.main()
