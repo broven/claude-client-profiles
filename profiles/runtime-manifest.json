@@ -3262,17 +3262,6 @@
             "cli_oauth_multimodal_image.extra_betas_removed: ['thinking-display-updates-2026-08-18']",
             "cli_oauth_sdk_stream_json.extra_betas_removed: ['thinking-display-updates-2026-08-18']"
           ]
-        },
-        {
-          "from_version": "2.1.357",
-          "to_version": "2.1.358",
-          "tier": "needs_review",
-          "kind": "custom_endpoint_profile_changed",
-          "items": [
-            "anthropic_beta_ordered_added: ['afk-mode-2026-01-31', 'dangerous-tool-use-2026-09-03', 'thinking-display-updates-2026-08-18']",
-            "top_level_key_order_added: ['safeguards']",
-            "system_shape.block[1].text_prefix: You are a Claude agent, built on Anthropic's Claude Agent SDK. -> You are Claude Code, Anthropic's official CLI for Claude."
-          ]
         }
       ],
       "runtime_changes": [],
@@ -4567,7 +4556,7 @@
               "scenario": "cli_interactive_sonnet_stream"
             },
             "custom_endpoint": {
-              "scenario": "cli_oauth_custom_base_url",
+              "scenario": "cli_interactive_custom_base_url",
               "header_order": [
                 "Accept",
                 "Authorization",
@@ -4599,6 +4588,9 @@
                 "thinking-token-count-2026-05-13",
                 "advanced-tool-use-2025-11-20",
                 "effort-2025-11-24",
+                "dangerous-tool-use-2026-09-03",
+                "thinking-display-updates-2026-08-18",
+                "afk-mode-2026-01-31",
                 "extended-cache-ttl-2025-04-11"
               ],
               "static_headers": {
@@ -4616,7 +4608,7 @@
                   "cc_entrypoint"
                 ],
                 "cc_version_shape": "2.1.357.<fp>",
-                "cc_entrypoint": "sdk-cli",
+                "cc_entrypoint": "cli",
                 "has_cch": false,
                 "cch_len": null,
                 "extra_keys": []
@@ -4651,7 +4643,7 @@
                       "type": "ephemeral",
                       "ttl": "1h"
                     },
-                    "text_prefix": "You are a Claude agent, built on Anthropic's Claude Agent SDK."
+                    "text_prefix": "You are Claude Code, Anthropic's official CLI for Claude."
                   },
                   {
                     "is_billing_header": false,
@@ -4671,7 +4663,7 @@
               "nested_body_shapes": {
                 "thinking": {
                   "type": "adaptive",
-                  "display": "omitted"
+                  "display": "updates"
                 },
                 "output_config": {
                   "effort": "high"
@@ -4690,6 +4682,7 @@
                 "max_tokens",
                 "thinking",
                 "context_management",
+                "safeguards",
                 "output_config",
                 "stream"
               ]
